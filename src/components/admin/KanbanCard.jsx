@@ -1,4 +1,5 @@
 import { MATERIAL_LABELS, MOTIF_LABELS } from '../../store/adminStore'
+import { hasWhiteBack } from '../../lib/panelMaterials'
 
 // Carte d'une commande dans le kanban de production
 export default function KanbanCard({ order, onDragStart, onClick }) {
@@ -47,6 +48,7 @@ export default function KanbanCard({ order, onDragStart, onClick }) {
           <span className="text-white font-medium">{order.config?.size}</span>
           {' · '}
           {(MATERIAL_LABELS[order.config?.material] ?? order.config?.material)?.split(' ')[0]}
+          {hasWhiteBack(order.config?.material) && ' · dos blanc'}
         </div>
         <span className="text-violet-400 font-semibold">{order.price_ttc} €</span>
       </div>

@@ -1,17 +1,32 @@
 // Rendu physique des matériaux de panneau pour la vue 3D
 // Épaisseurs en mètres ; couleur de face, couleur de chant, rugosité (0 = miroir, 1 = mat)
 // minBridgeMm : largeur minimale de matière entre deux découpes (hypothèse à valider en atelier)
+// back : 'white' quand le dos du panneau est blanc de série (voir WHITE_BACK)
 
 export const PANEL_MATERIALS = {
-  'acrylic-black':  { color: '#0c0c0e', edge: '#1d1d22', roughness: 0.18, metalness: 0, thickness: 0.004, minBridgeMm: 2.5 },
+  'acrylic-black':  { color: '#0c0c0e', edge: '#1d1d22', roughness: 0.18, metalness: 0, thickness: 0.004, minBridgeMm: 2.5, back: 'white' },
   'acrylic-white':  { color: '#f1f1ee', edge: '#e0e0da', roughness: 0.3,  metalness: 0, thickness: 0.004, minBridgeMm: 2.5 },
-  'acrylic-smoked': { color: '#1c1c2b', edge: '#2c2c40', roughness: 0.15, metalness: 0, thickness: 0.004, minBridgeMm: 2.5 },
+  'acrylic-smoked': { color: '#1c1c2b', edge: '#2c2c40', roughness: 0.15, metalness: 0, thickness: 0.004, minBridgeMm: 2.5, back: 'white' },
   'birch-plywood':  { color: '#d6b68b', edge: '#ead4ad', roughness: 0.78, metalness: 0, thickness: 0.006, minBridgeMm: 3, grain: true },
   'mdf-black':      { color: '#161616', edge: '#3a3229', roughness: 0.85, metalness: 0, thickness: 0.006, minBridgeMm: 3 },
 }
 
 export function getPanelMaterial(id) {
   return PANEL_MATERIALS[id] ?? PANEL_MATERIALS['acrylic-black']
+}
+
+// Dos blanc, de série sur l'acrylique noir et fumé : le dos de la façade (découpes du motif ouvertes) et
+// l'intérieur des bords du U sont blancs mats. Ils renvoient vers le mur la lumière que le mur leur
+// renvoie, au lieu de l'absorber : le centre du motif reçoit bien plus de lumière (étude « dos clair »).
+// Invisible une fois le panneau posé. Réflectance : celle d'une peinture blanche mate (facteur de réflexion
+// lumineuse des blancs purs du commerce, 84 à 90 %) ; couleur de même luminance pour la vue 3D.
+// Fabrication envisagée : peinture blanche mate à l'eau pour le prototype, film blanc sans PVC posé avant la
+// découpe en production (jamais de vinyle PVC au laser).
+export const WHITE_BACK = { color: '#eeede9', reflectance: 0.85 }
+
+// Le panneau de cette matière a-t-il le dos blanc de série ?
+export function hasWhiteBack(id) {
+  return PANEL_MATERIALS[id]?.back === 'white'
 }
 
 // Couleur LED sûre : la saisie libre peut contenir une valeur incomplète ("#ab")

@@ -26,9 +26,9 @@ function mixHex(colors) {
 
 // src/lib/panelMaterials.js
 var PANEL_MATERIALS = {
-  "acrylic-black": { color: "#0c0c0e", edge: "#1d1d22", roughness: 0.18, metalness: 0, thickness: 4e-3, minBridgeMm: 2.5 },
+  "acrylic-black": { color: "#0c0c0e", edge: "#1d1d22", roughness: 0.18, metalness: 0, thickness: 4e-3, minBridgeMm: 2.5, back: "white" },
   "acrylic-white": { color: "#f1f1ee", edge: "#e0e0da", roughness: 0.3, metalness: 0, thickness: 4e-3, minBridgeMm: 2.5 },
-  "acrylic-smoked": { color: "#1c1c2b", edge: "#2c2c40", roughness: 0.15, metalness: 0, thickness: 4e-3, minBridgeMm: 2.5 },
+  "acrylic-smoked": { color: "#1c1c2b", edge: "#2c2c40", roughness: 0.15, metalness: 0, thickness: 4e-3, minBridgeMm: 2.5, back: "white" },
   "birch-plywood": { color: "#d6b68b", edge: "#ead4ad", roughness: 0.78, metalness: 0, thickness: 6e-3, minBridgeMm: 3, grain: true },
   "mdf-black": { color: "#161616", edge: "#3a3229", roughness: 0.85, metalness: 0, thickness: 6e-3, minBridgeMm: 3 }
 };
@@ -504,7 +504,7 @@ Options disponibles dans le configurateur :
 - Tailles : S (40\xD720cm, 59\u20AC), M (60\xD730cm, 89\u20AC), L (80\xD740cm, 129\u20AC), XL (120\xD760cm, 189\u20AC)
 - Motifs : arbre-de-vie (Arbre de Vie), mandala (Mandala), cerf (Cerf)
 - Mat\xE9riaux : acrylic-black (Acrylique Noir), acrylic-white (Acrylique Blanc), acrylic-smoked (Acrylique Fum\xE9), birch-plywood (Contreplaqu\xE9 Bouleau), mdf-black (MDF Noir)
-- Panneau : fa\xE7ade d\xE9coup\xE9e au laser (4 mm en acrylique, 6 mm en bois ou MDF) et bords qui reviennent vers le mur, en U, 2 cm d'\xE9paisseur en tout. Le ruban LED est livr\xE9 dans le colis, non pos\xE9 : le client le colle lui-m\xEAme au fond du creux, contre le bord.
+- Panneau : fa\xE7ade d\xE9coup\xE9e au laser (4 mm en acrylique, 6 mm en bois ou MDF) et bords qui reviennent vers le mur, en U, 2 cm d'\xE9paisseur en tout. Le ruban LED est livr\xE9 dans le colis, non pos\xE9 : le client le colle lui-m\xEAme au fond du creux, contre le bord. En acrylique noir et fum\xE9, le dos du panneau (fond du creux et int\xE9rieur des bords) est blanc de s\xE9rie, sans suppl\xE9ment : invisible une fois pos\xE9, il renvoie vers le centre du motif la lumi\xE8re qu'un dos noir absorberait, ce qui compte surtout sur les grands formats.
 - \xC9clairage (lightModel) : ${LIGHTING_OPTIONS}. Avec Philips Hue, le client change couleurs et d\xE9grad\xE9s quand il veut dans l'application Hue.
 - Teinte (ledPreset) : warm (Blanc chaud 2700 K), neutral (Blanc neutre 4000 K), cold (Blanc froid 6500 K) ; avec Philips Hue seulement : violet, red, green, blue, orange, ou les d\xE9grad\xE9s coucher-de-soleil, aurore, ocean, braise
 

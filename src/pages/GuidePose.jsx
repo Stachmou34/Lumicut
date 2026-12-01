@@ -172,6 +172,7 @@ export default function GuidePose() {
                   ['2 cm d’épaisseur', 'La façade et ses bords de même épaisseur forment un U : de profil, on ne voit que la tranche.'],
                   ['Un creux de 16 mm', '14 mm avec une façade en bois ou en MDF : tous nos rubans y tiennent, sans dépasser.'],
                   ['Le halo est conservé', 'Le panneau reste à 20, 30 ou 40 mm du mur, sur ses entretoises : plus il en est loin, plus le halo s’étale.'],
+                  ['Un dos blanc', 'En acrylique noir ou fumé, le fond du creux et l’intérieur des bords sont blancs : ils renvoient la lumière vers le motif au lieu de l’absorber.'],
                 ].map(([t, d]) => (
                   <div key={t} className="rounded-2xl bg-white/[0.03] ring-1 ring-white/10 p-5">
                     <dt className="text-lg font-semibold text-white">{t}</dt>

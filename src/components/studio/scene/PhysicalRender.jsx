@@ -59,6 +59,11 @@ function withPhysicalScene(scene, fn) {
       Object.assign(o, o.userData.pt)
       restore.push(() => Object.assign(o, before))
     }
+    // Lampe éteinte (jeu de lampes du jour le soir, et inversement) : ignorée, elle ne prend pas de rayons
+    if (o.isLight && o.visible && !(o.intensity > 0)) {
+      o.visible = false
+      restore.push(() => { o.visible = true })
+    }
   })
   try {
     fn()

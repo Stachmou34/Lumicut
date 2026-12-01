@@ -14,6 +14,7 @@ import LitPanel from './LitPanel'
 import { lightingFor, stripSection } from '../../../lib/lighting/lightingCatalog'
 import { lumensPerMeter, EMITTING_SHARE } from '../../../lib/lightPhysics'
 import { motifLightRatio, nightAdaptation } from '../../../lib/haloLight'
+import { hasWhiteBack } from '../../../lib/panelMaterials'
 import PhysicalRender from './PhysicalRender'
 import StudioEffects from './StudioEffects'
 import RoomScene from './RoomScene'
@@ -219,29 +220,47 @@ function CameraRig({ request, placement, mount, room, panelW, panelH, gap, thick
   )
 }
 
-// Éclairage de la pièce : lumière du jour par la fenêtre, ou pénombre le soir
+// Éclairage de la pièce : lumière du jour par la fenêtre, ou pénombre le soir (et éclairage d'atelier le
+// soir : la lumière du jour). Les deux jeux de lampes restent en place et passent de l'un à l'autre en
+// fondu, environnement compris : pas de saut de lumière ni de recompilation des matières à la bascule.
+// L'ombre portée du soleil n'est recalculée que lorsqu'il éclaire.
+// NIGHT_LIGHTS, DAY_LIGHTS : intensité pleine de chaque lampe, dans l'ordre où elles sont posées ci-dessous.
+const ENVIRONMENT_INTENSITY = { night: 0.04, day: 0.6 }
+const NIGHT_LIGHTS = [0.05, 0.075, 0.15, 2.5]
+const DAY_LIGHTS = [0.35, 0.6, 0.9, 2.4]
+
 function Lighting({ isNight }) {
-  if (isNight) {
-    return (
-      <>
-        <ambientLight intensity={0.05} color="#8fa3c8" />
-        {/* Lumière de la lampe renvoyée par le sol et les murs : le rendu physique la calcule,
-            le rendu temps réel l'ajoute ici (même niveau mesuré sur le mur du fond) */}
-        <ambientLight intensity={0.075} color="#ffcf9e" />
-        <hemisphereLight args={['#4a5a80', '#1a140e', 0.15]} />
-        <pointLight position={[1.8, 2.0, 3.6]} intensity={2.5} distance={9} decay={2} color="#ffd9a8" />
-      </>
-    )
-  }
+  const day = useDamped(isNight ? 0 : 1, 4)
+  const scene = useThree(s => s.scene)
+  const night = useRef([])
+  const sun = useRef([])
+  useFrame(() => {
+    const d = day.current
+    night.current.forEach((l, i) => { if (l) l.intensity = NIGHT_LIGHTS[i] * (1 - d) })
+    sun.current.forEach((l, i) => { if (l) l.intensity = DAY_LIGHTS[i] * d })
+    if (sun.current[3]) sun.current[3].shadow.autoUpdate = d > 0.001
+    scene.environmentIntensity = ENVIRONMENT_INTENSITY.night + (ENVIRONMENT_INTENSITY.day - ENVIRONMENT_INTENSITY.night) * d
+  })
+  const nightRef = i => el => { night.current[i] = el }
+  const dayRef = i => el => { sun.current[i] = el }
   return (
     <>
-      <ambientLight intensity={0.35} />
-      <hemisphereLight args={['#ffffff', '#c8b9a2', 0.6]} />
+      {/* Soir */}
+      <ambientLight ref={nightRef(0)} color="#8fa3c8" />
+      {/* Lumière de la lampe renvoyée par le sol et les murs : le rendu physique la calcule,
+          le rendu temps réel l'ajoute ici (même niveau mesuré sur le mur du fond) */}
+      <ambientLight ref={nightRef(1)} color="#ffcf9e" />
+      <hemisphereLight ref={nightRef(2)} args={['#4a5a80', '#1a140e']} />
+      <pointLight ref={nightRef(3)} position={[1.8, 2.0, 3.6]} distance={9} decay={2} color="#ffd9a8" />
+
+      {/* Jour */}
+      <ambientLight ref={dayRef(0)} />
+      <hemisphereLight ref={dayRef(1)} args={['#ffffff', '#c8b9a2']} />
       {/* Lumière renvoyée par le sol : évite un plafond terne en journée */}
-      <directionalLight position={[0.5, -1, 1.5]} intensity={0.9} color="#fff6ea" />
+      <directionalLight ref={dayRef(2)} position={[0.5, -1, 1.5]} color="#fff6ea" />
       <directionalLight
+        ref={dayRef(3)}
         position={[-2.8, 3.4, 3.2]}
-        intensity={2.4}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
@@ -278,7 +297,7 @@ function FlipToBack({ value, pivot, reach, children }) {
 }
 
 // Panneau + quincaillerie + câbles, avec les animations de vue éclatée et de dos du panneau
-function PanelAssembly({ s, design, mount, room, placement, gap, thickness, hollow, backView }) {
+function PanelAssembly({ s, design, mount, room, placement, gap, thickness, hollow, backView, onLightStats }) {
   const explodedOn = s.exploded && placement !== 'pendant'
   const explode = useDamped(explodedOn ? 1 : 0, 4)
   const flip = useDamped(backView ? 1 : 0, 2.6)
@@ -320,6 +339,7 @@ function PanelAssembly({ s, design, mount, room, placement, gap, thickness, holl
             support={support}
             supportOffset={supportOffset}
             supportColor={supportColor}
+            onLightStats={onLightStats}
           />
           </FlipToBack>
         </ExplodeOffset>
@@ -388,8 +408,10 @@ export default function Studio3D({ focus, focusTick = 0 }) {
   const hollow = profile.hollowMm / 1000
   const mount = computeMount(room, placement, gap)
   // Adaptation de l'œil le soir : selon la lumière que reçoit la zone du motif (format, déport, ruban ;
-  // panneau suspendu : le plafond est plus loin). Voir nightAdaptation
+  // panneau suspendu : le plafond est plus loin), rebonds dans le creux compris dès qu'ils sont calculés
+  // (dos blanc ou clair : le centre du motif est bien plus éclairé). Voir nightAdaptation
   const section = stripSection(s.lightModel)
+  const [lightStats, setLightStats] = useState(null)
   const adaptation = useMemo(() => nightAdaptation(motifLightRatio({
     width: s.width / 100,
     height: s.height / 100,
@@ -399,7 +421,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
     stripW: section.widthMm / 1000,
     stripH: section.heightMm / 1000,
     emitW: (section.widthMm / 1000) * EMITTING_SHARE,
-  })), [s.width, s.height, gap, placement, room.pendantDrop, profile.rimMm, profile.depthMm, profile.faceMm, section.widthMm, section.heightMm])
+  }, lightStats)), [s.width, s.height, gap, placement, room.pendantDrop, profile.rimMm, profile.depthMm, profile.faceMm, section.widthMm, section.heightMm, lightStats])
   // Dos du panneau (étape Éclairage, au mur, au plafond ou suspendu) : le panneau se décolle de son support
   // et se retourne pour montrer le creux en U, le ruban collé contre le bord et l'encoche du câble
   const [backView, setBackView] = useState(false)
@@ -503,9 +525,9 @@ export default function Studio3D({ focus, focusTick = 0 }) {
       >
         <color attach="background" args={[isNight ? '#05060a' : '#dfe6ee']} />
         <Suspense fallback={null}>
-          <Lighting isNight={isNight} />
+          <Lighting isNight={nightLook} />
           {/* Environnement procédural (aucun fichier HDR à télécharger) pour les reflets */}
-          <Environment resolution={256} environmentIntensity={nightLook ? 0.04 : 0.6}>
+          <Environment resolution={256} environmentIntensity={nightLook ? ENVIRONMENT_INTENSITY.night : ENVIRONMENT_INTENSITY.day}>
             <Lightformer form="rect" intensity={3} position={[-3, 2.5, 3]} scale={[3, 2, 1]} />
             <Lightformer form="rect" intensity={1} position={[3, 1.5, 2]} scale={[2, 2, 1]} />
           </Environment>
@@ -520,6 +542,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
             thickness={thickness}
             hollow={hollow}
             backView={backView && canShowBack}
+            onLightStats={setLightStats}
           />
           <CameraRig
             request={request}
@@ -570,7 +593,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
         <button
           onClick={() => setAutoCamera(v => !v)}
           title="La caméra se place sur la zone que vous modifiez"
-          className={`px-3 py-1.5 rounded-full text-xs font-medium border backdrop-blur transition-colors ${autoCamera ? 'bg-amber-400/15 border-amber-400/40 text-amber-300' : 'bg-slate-900/70 border-slate-700 text-slate-400 hover:text-white'}`}
+          className={`px-3 py-1.5 rounded-full text-xs font-medium border backdrop-blur transition-colors ${autoCamera ? 'bg-slate-900/80 border-amber-400/60 text-amber-300' : 'bg-slate-900/70 border-slate-700 text-slate-400 hover:text-white'}`}
         >
           🎥<span className="hidden sm:inline"> Auto{autoCamera && !VIEWS.includes(request.id) ? ` · ${SHOT_LABELS[request.id]}` : ''}</span>
         </button>
@@ -601,7 +624,9 @@ export default function Studio3D({ focus, focusTick = 0 }) {
               transition={{ duration: 0.3 }}
               className="max-w-md text-center text-xs sm:text-sm text-slate-100 bg-slate-900/80 backdrop-blur rounded-2xl px-4 py-2 border border-slate-700"
             >
-              Dos du panneau : creux en U de 2 cm, ruban collé contre le bord, câble par l’encoche
+              {hasWhiteBack(s.material)
+                ? 'Dos du panneau : creux en U de 2 cm, dos blanc qui renvoie la lumière, ruban collé contre le bord, câble par l’encoche'
+                : 'Dos du panneau : creux en U de 2 cm, ruban collé contre le bord, câble par l’encoche'}
             </motion.p>
           )}
         </AnimatePresence>
@@ -623,8 +648,8 @@ export default function Studio3D({ focus, focusTick = 0 }) {
 
       {/* Intensité lumineuse (simule le variateur), masquée sur mobile pour laisser voir le panneau */}
       {s.lightOn && (
-        <label className="absolute bottom-3 left-1/2 -translate-x-1/2 hidden sm:flex items-center gap-3 bg-slate-900/70 backdrop-blur rounded-full px-4 py-2 border border-slate-700">
-          <span className="text-xs text-slate-400">Intensité</span>
+        <label className="absolute bottom-3 left-1/2 -translate-x-1/2 hidden sm:flex items-center gap-3 bg-slate-900/80 backdrop-blur rounded-full px-4 py-2 border border-slate-700">
+          <span className="text-xs text-slate-300">Intensité</span>
           <input
             type="range"
             min={0.1}
@@ -637,7 +662,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
         </label>
       )}
 
-      <p className="hidden sm:block absolute bottom-3 left-3 text-xs text-slate-400 font-mono tracking-widest bg-slate-900/60 rounded-full px-3 py-1">
+      <p className="hidden sm:block absolute bottom-3 left-3 text-xs text-slate-300 font-mono tracking-widest bg-slate-900/80 rounded-full px-3 py-1">
         {s.width} × {s.height} cm
       </p>
 

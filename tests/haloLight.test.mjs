@@ -137,13 +137,14 @@ test('derrière le motif, le centre d\'un grand panneau noir reçoit bien moins 
   assert.ok(center / edge < 0.1, `centre ${center} / bord ${edge}`)
 })
 
-test('rebond : part renvoyée par le dos du panneau selon sa couleur', () => {
+test('couleurs des matières : réflectance d’un mur clair, acrylique noir brillant, bouleau teinté', () => {
   const wall = lib.albedoOf('#e9e1d3')
   assert.ok(wall > 0.7 && wall < 0.85)
-  const black = lib.bounceShare(wall, lib.albedoOf('#0c0c0e'))
-  const birch = lib.bounceShare(wall, lib.albedoOf('#d6b68b'))
-  assert.ok(black < 0.01, `noir : ${black}`)
-  assert.ok(birch > 0.2 && birch < 0.45, `bouleau : ${birch}`)
+  const black = lib.surfaceOf('#0c0c0e', true)
+  assert.ok(black.diffuse < 0.01 && black.index === 1.49)
+  const birch = lib.surfaceOf('#d6b68b')
+  assert.ok(birch.diffuse > 0.4 && birch.diffuse < 0.55 && birch.index === 0, `bouleau : ${birch.diffuse}`)
+  assert.ok(birch.tint[0] > birch.tint[2] * 2, 'le bouleau renvoie une lumière chaude')
 })
 
 test('largeur du halo direct affichée au client : environ 2, 3 et 4 cm avec 20, 30 et 40 mm de déport', () => {
@@ -162,4 +163,9 @@ test('adaptation de l’œil le soir : rien jusqu’au format M, puis une exposi
   assert.ok(XL > L && XL <= lib.MAX_ADAPTATION, `XL : ${XL}`)
   // Plus de déport, plus de lumière au centre : moins d'adaptation
   assert.ok(at(0.8, 0.4, 0.04) < L)
+  // La lumière des rebonds s'ajoute à la lumière directe (au centre et sous le ruban)
+  const geo = { width: 1.2, height: 0.6, gap: 0.03, rim: R, rimDepth: 0.016, stripW, stripH, emitW }
+  const direct = lib.motifLightRatio(geo)
+  assert.equal(lib.motifLightRatio(geo, { center: 0, under: 0 }), direct)
+  assert.ok(lib.motifLightRatio(geo, { center: 0.05, under: 0.1 }) > 5 * direct)
 })

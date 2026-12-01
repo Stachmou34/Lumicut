@@ -5,9 +5,9 @@
 // C'est ce qui donne un halo serré, très lumineux au ras du panneau puis qui s'éteint en quelques
 // centimètres (d'autant plus loin que le panneau est décollé), et une lumière plus forte derrière
 // le motif près des bords que vers le centre.
-// Le premier rebond (le support éclairé renvoie la lumière sur le dos du panneau, qui la renvoie
-// à son tour) est estimé par une bande lumineuse sur le dos du panneau, le long du ruban.
-// Mêmes formules dans le shader de la vue 3D (LitPanel) et dans les tests.
+// Les rebonds (le support éclairé renvoie la lumière sur le dos du panneau, qui la renvoie à son tour)
+// sont calculés à part, par tracé de photons (bounceField), et s'ajoutent à cette lumière directe.
+// Mêmes formules dans le shader de la vue 3D (supportGlowMaterial) et dans les tests.
 //
 // Repère du panneau : support en z = 0, panneau vu de face, origine au centre, x vers la droite,
 // y vers le haut, mètres.
@@ -64,50 +64,26 @@ export function supportIrradiance(px, py, geo, emitters) {
   return e
 }
 
-// Partie lumineuse d'un morceau droit du ruban (rectangle aligné sur les axes), et bande du dos du
-// panneau qu'éclaire le mur sous ce morceau (du bord intérieur du U vers le centre, largeur `band`).
-// piece : { center: [x, y], length, horizontal } ; edge : distance du milieu du ruban au bord extérieur.
-export function pieceRects(piece, { emitW, halfW, halfH, rim, band }) {
-  const [cx, cy] = piece.center
-  const half = piece.length / 2
-  if (piece.horizontal) {
-    const top = cy > 0
-    const inner = top ? halfH - rim : -(halfH - rim)
-    return {
-      emit: { x0: cx - half, x1: cx + half, y0: cy - emitW / 2, y1: cy + emitW / 2 },
-      bounce: top
-        ? { x0: cx - half, x1: cx + half, y0: Math.max(0, inner - band), y1: inner }
-        : { x0: cx - half, x1: cx + half, y0: inner, y1: Math.min(0, inner + band) },
-    }
-  }
-  const right = cx > 0
-  const inner = right ? halfW - rim : -(halfW - rim)
-  return {
-    emit: { x0: cx - emitW / 2, x1: cx + emitW / 2, y0: cy - half, y1: cy + half },
-    bounce: right
-      ? { x0: Math.max(0, inner - band), x1: inner, y0: cy - half, y1: cy + half }
-      : { x0: inner, x1: Math.min(0, inner + band), y0: cy - half, y1: cy + half },
-  }
-}
-
-// Bande du dos du panneau qui renvoie la lumière : largeur, et part du flux du ruban qu'elle renvoie.
-// Le mur (réflectance ρs) éclairé sous le ruban renvoie la lumière vers le dos du panneau (ρp) ;
-// environ 70 % de ce que renvoie le mur atteint le dos (le reste sort par la fente entre panneau et mur).
-// Les rebonds suivants entre mur et dos du panneau ajoutent une série géométrique.
-export const BOUNCE_REACH = 0.7
-export function bounceShare(supportAlbedo, backAlbedo) {
-  const once = BOUNCE_REACH * supportAlbedo * backAlbedo
-  return once / (1 - 0.5 * once)
-}
-
-// Réflectance d'une couleur sRGB (#rrggbb) : luminance relative de la couleur en lumière linéaire
-export function albedoOf(hex) {
+// Couleur sRGB (#rrggbb) en lumière linéaire [r, v, b]
+export function linearRGB(hex) {
   const n = parseInt(String(hex).replace('#', ''), 16)
   const lin = c => {
     const v = c / 255
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
   }
-  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
+  return [lin((n >> 16) & 255), lin((n >> 8) & 255), lin(n & 255)]
+}
+
+// Réflectance d'une couleur sRGB (#rrggbb) : luminance relative de la couleur en lumière linéaire
+export function albedoOf(hex) {
+  const [r, g, b] = linearRGB(hex)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+// Surface d'une matière pour le calcul des rebonds (cavitySim) : sa couleur renvoie la lumière en diffus,
+// et une matière brillante (acrylique) ajoute le reflet de Fresnel de sa surface (indice 1,49)
+export function surfaceOf(hex, glossy = false) {
+  return { diffuse: albedoOf(hex), tint: linearRGB(hex), index: glossy ? 1.49 : 0, mirror: 0 }
 }
 
 // Largeur du halo direct autour du panneau (m) : distance au bord où l'éclairement du support tombe
@@ -130,8 +106,10 @@ export function directHaloReach({ gap, rim, rimDepth, stripW, stripH, emitW }, f
 }
 
 // Lumière reçue par la zone du motif (moyenne sur le centre du panneau, la moitié de sa largeur et de sa
-// hauteur), rapportée à celle de la zone la plus claire, sous le ruban (lumière directe). Mesures en m.
-export function motifLightRatio({ width, height, gap, rim, rimDepth, stripW, stripH, emitW }) {
+// hauteur), rapportée à celle de la zone la plus claire, sous le ruban. Mesures en m.
+// bounce (facultatif) : lumière des rebonds aux mêmes endroits, { center, under } (bounceStats), qui
+// s'ajoute à la lumière directe ; sans elle, lumière directe seule.
+export function motifLightRatio({ width, height, gap, rim, rimDepth, stripW, stripH, emitW }, bounce = null) {
   const h = gap + rimDepth - Math.min(stripH, rimDepth - 0.001)
   const geo = { halfW: width / 2, halfH: height / 2, rim, gap }
   const cx = width / 2 - rim - stripW / 2
@@ -143,18 +121,19 @@ export function motifLightRatio({ width, height, gap, rim, rimDepth, stripW, str
     { x0: cx - e, x1: cx + e, y0: -cy + e, y1: cy - e, h, L: 1 },
     { x0: -cx - e, x1: -cx + e, y0: -cy + e, y1: cy - e, h, L: 1 },
   ]
-  const under = supportIrradiance(0, cy, geo, emitters)
+  const under = supportIrradiance(0, cy, geo, emitters) + (bounce?.under ?? 0)
   let sum = 0
   for (let i = 0; i < 5; i++) {
     for (let j = 0; j < 5; j++) sum += supportIrradiance((i / 4 - 0.5) * 0.5 * width, (j / 4 - 0.5) * 0.5 * height, geo, emitters)
   }
-  return sum / 25 / under
+  return (sum / 25 + (bounce?.center ?? 0)) / under
 }
 
 // Adaptation de l'œil, le soir : dans une pièce sombre, l'œil s'habitue à la lumière du motif. Sur un grand
-// panneau, le motif reçoit bien moins de lumière que les bords : l'exposition s'allonge un peu
-// (adaptation partielle, exposant 0,6), à partir du format M avec 30 mm de déport, sans dépasser ×2 :
-// au-delà, la pièce éclairée par sa lampe paraîtrait en plein jour et le halo blanchirait.
+// panneau à dos sombre, le motif reçoit bien moins de lumière que les bords : l'exposition s'allonge un peu
+// (adaptation partielle, exposant 0,6), au-delà de la lumière du format M à dos noir avec 30 mm de déport
+// (lumière directe), sans dépasser ×2 : au-delà, la pièce éclairée par sa lampe paraîtrait en plein jour et
+// le halo blanchirait. Un dos blanc, qui éclaire le centre, n'en demande presque jamais.
 // Le rapport entre les bords et le centre reste celui de la physique ; seule l'exposition change.
 const REFERENCE_RATIO = motifLightRatio({ width: 0.6, height: 0.3, gap: 0.03, rim: 0.004, rimDepth: 0.016, stripW: 0.0145, stripH: 0.006, emitW: 0.0087 })
 export const MAX_ADAPTATION = 2

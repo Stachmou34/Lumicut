@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { buildCutMask } from '../../../lib/cutMask'
-import { getPanelMaterial, buildWoodGrainCanvas, safeHexColor } from '../../../lib/panelMaterials'
+import { getPanelMaterial, buildWoodGrainCanvas, safeHexColor, WHITE_BACK } from '../../../lib/panelMaterials'
 import { panelProfile } from '../../../lib/panelProfile'
-import { stripLoop, loopPieces, stripSamples, stripBand, LOOP_SIDES, NOTCH_WIDTH_MM, NOTCH_DEPTH_MM, STRIP_START_MM } from '../../../lib/stripLayout'
+import { stripLoop, loopPieces, stripSamples, stripBand, bandRect, LOOP_SIDES, NOTCH_WIDTH_MM, NOTCH_DEPTH_MM, STRIP_START_MM } from '../../../lib/stripLayout'
 import { gradientAt } from '../../../lib/lighting/colorTemperature'
 import { useDamped, useDampedColors } from '../../../lib/useDamped'
 import { stripLuminance, EMITTING_SHARE, FALLBACK_LUMENS_PER_M } from '../../../lib/lightPhysics'
-import { albedoOf, bounceShare, pieceRects } from '../../../lib/haloLight'
+import { albedoOf, linearRGB, surfaceOf } from '../../../lib/haloLight'
 import { createSupportGlowMaterial, GLOW_COLORS } from './supportGlowMaterial'
+import { useBounceField } from './useBounceField'
 
 // Distance panneau ↔ mur assurée par les entretoises (mètres)
 export const STANDOFF_GAP = 0.03
@@ -19,6 +20,36 @@ const LAYERS = 7
 const SAMPLES = GLOW_COLORS
 // Marge autour du panneau couverte par la lumière calculée sur le support (m), au-delà du halo direct
 const GLOW_MARGIN = 0.15
+// Revêtement du dos blanc : légèrement décollé des surfaces qu'il couvre (m), sans scintiller avec elles
+const LINING_OFFSET = 0.0001
+// Ruban (silicone blanc) : part de la lumière qu'il renvoie, pour le calcul des rebonds (hypothèse de l'étude)
+const STRIP_REFLECTANCE = 0.7
+
+// Part ouverte de la façade maille par maille (mailles d'environ 2 cm), d'après le masque de découpe
+// (blanc = matière, noir = découpe) ; ligne 0 en bas. null si le masque ne se lit pas.
+function openMapOf(canvas, W, H) {
+  try {
+    const nx = Math.max(4, Math.min(64, Math.round(W / 0.02)))
+    const ny = Math.max(4, Math.min(64, Math.round(H / 0.02)))
+    const { width, height } = canvas
+    const px = canvas.getContext('2d').getImageData(0, 0, width, height).data
+    const sum = new Float32Array(nx * ny)
+    const count = new Float32Array(nx * ny)
+    // Un pixel sur quelques-uns suffit (au moins 8 × 8 lectures par maille)
+    const step = Math.max(1, Math.floor(Math.min(width / nx, height / ny) / 8))
+    for (let y = 0; y < height; y += step) {
+      const j = ny - 1 - Math.min(ny - 1, Math.floor((y / height) * ny))
+      for (let x = 0; x < width; x += step) {
+        const c = j * nx + Math.min(nx - 1, Math.floor((x / width) * nx))
+        sum[c] += 1 - px[(y * width + x) * 4] / 255
+        count[c]++
+      }
+    }
+    return { nx, ny, data: Float32Array.from(sum, (v, c) => (count[c] ? v / count[c] : 0)) }
+  } catch {
+    return null
+  }
+}
 
 // Régénère la texture de découpe quand le design change (motif, texte, dimensions…)
 function useCutMaskTexture(design) {
@@ -92,8 +123,13 @@ function useOverlayTexture(url) {
 // lumensPerMeter : flux du ruban (lumens par mètre), qui fixe sa luminance réelle.
 // support : objet 3D du support (repère où il est en z = -supportOffset), où la lumière du ruban est
 // dessinée sans suivre le panneau quand il se décolle ; supportColor : couleur du support.
+// Dos blanc (matières à dos blanc de série, voir WHITE_BACK) : revêtement blanc mat au dos de la façade
+// et sur l'intérieur des bords du U.
+// onLightStats : reçoit la lumière des rebonds sur la zone du motif et sous le ruban (bounceStats), pour
+// l'exposition de la vue (adaptation de l'œil le soir).
 // Couleurs, allumage et intensité changent en fondu.
-// Rendu temps réel : la lumière du ruban sur le support est calculée point par point (supportGlowMaterial).
+// Rendu temps réel : la lumière du ruban sur le support est calculée point par point (supportGlowMaterial),
+// avec les rebonds dans le creux calculés en tâche de fond par tracé de photons (useBounceField).
 // Rendu physique : les sources du ruban (invisibles en temps réel, userData.ptOnly) portent dans
 // userData.pt leur vraie taille (largeur des LED) et leur luminance réelle ; les éléments marqués
 // userData.rasterOnly (lumière calculée sur le support, surbrillance du contrôle) n'existent que pour
@@ -102,7 +138,7 @@ export default function LitPanel({
   design, materialId, ledColor, ledGradient = null, lightOn, intensity,
   gap = STANDOFF_GAP, halo = true, overlayUrl = null,
   strip = { widthMm: 15, heightMm: 6, cutCm: 0, runCm: 0 }, lumensPerMeter = FALLBACK_LUMENS_PER_M,
-  support = null, supportOffset = 0, supportColor = '#e9e1d3',
+  support = null, supportOffset = 0, supportColor = '#e9e1d3', onLightStats = null,
 }) {
   const mask = useCutMaskTexture(design)
   const overlay = useOverlayTexture(overlayUrl)
@@ -118,6 +154,7 @@ export default function LitPanel({
   const rimDepth = D - T
   const faceBack = gap + rimDepth
   const ledOn = lightOn && intensity > 0
+  const whiteBack = mat.back === 'white'
 
   // Ruban : section, tour suivi contre le bord, longueur collée (même proportion que la coupe réelle)
   const stripW = strip.widthMm / 1000
@@ -173,6 +210,19 @@ export default function LitPanel({
     { p: [W / 2 - R / 2, 0, 0], s: [R, H - 2 * R, rimDepth] },
     { p: [-W / 2 + R / 2, 0, 0], s: [R, H - 2 * R, rimDepth] },
   ]
+  // Dos blanc : revêtement de l'intérieur des bords (faces tournées vers le centre du creux), en laissant
+  // l'encoche du câble ouverte (au-dessus d'elle, le pont du bord du bas est revêtu lui aussi)
+  const innerW = W - 2 * R
+  const innerH = H - 2 * R
+  const liningBottom = (innerW - nw) / 2
+  const linings = [
+    { p: [0, H / 2 - R - LINING_OFFSET, 0], r: [Math.PI / 2, 0, 0], s: [innerW, rimDepth] },
+    { p: [-(nw + liningBottom) / 2, -H / 2 + R + LINING_OFFSET, 0], r: [-Math.PI / 2, 0, 0], s: [liningBottom, rimDepth] },
+    { p: [(nw + liningBottom) / 2, -H / 2 + R + LINING_OFFSET, 0], r: [-Math.PI / 2, 0, 0], s: [liningBottom, rimDepth] },
+    { p: [0, -H / 2 + R + LINING_OFFSET, nd / 2], r: [-Math.PI / 2, 0, 0], s: [nw, rimDepth - nd] },
+    { p: [W / 2 - R - LINING_OFFSET, 0, 0], r: [0, -Math.PI / 2, 0], s: [rimDepth, innerH] },
+    { p: [-W / 2 + R + LINING_OFFSET, 0, 0], r: [0, Math.PI / 2, 0], s: [rimDepth, innerH] },
+  ]
 
   // Lumière du ruban : surface émettrice réelle (les LED, sur 60 % de la largeur du ruban) et luminance
   // réelle, tirée du flux annoncé (mêmes valeurs pour le rendu temps réel et le rendu physique)
@@ -191,17 +241,44 @@ export default function LitPanel({
   const bySide = Object.fromEntries(stripBoxes.map(b => [b.side, b]))
 
   // Lumière calculée sur le support (temps réel) : hauteurs mesurées depuis le support (panneau
-  // suspendu : le plafond est supportOffset plus loin), rectangles lumineux des morceaux de ruban,
-  // et bandes du dos du panneau qui renvoient la lumière (rebond, selon les couleurs du support et du panneau)
+  // suspendu : le plafond est supportOffset plus loin), rectangles lumineux des morceaux de ruban
   const hLed = zLed + supportOffset
-  const hBack = faceBack + supportOffset
-  const bandW = Math.max(0.005, Math.min(2 * hBack, Math.min(W, H) / 2 - R - stripW))
-  const glowRects = stripBoxes.map(b => pieceRects(b.led, { emitW, halfW: W / 2, halfH: H / 2, rim: R, band: bandW }))
+  const glowRects = stripBoxes.map(b => bandRect(b.led, emitW))
   const supportLinear = useMemo(() => new THREE.Color(supportColor), [supportColor])
-  // Dos du panneau : couleur de la matière, plus le reflet de l'acrylique brillant (environ 4 %)
-  const backAlbedo = Math.min(0.95, albedoOf(mat.color) + (mat.roughness < 0.5 ? 0.04 : 0))
-  const bounceLuminance = (bounceShare(albedoOf(supportColor), backAlbedo) * luminance * emitW) / bandW
   const glowMargin = GLOW_MARGIN + 2 * supportOffset
+
+  // Rebonds dans le creux (tracé de photons en tâche de fond) : même creux, mêmes morceaux de ruban, dos
+  // du panneau (blanc de série ou matière brute, reflet de l'acrylique brillant compris), couleur du support
+  // et découpes du motif. Nouveau calcul seulement quand l'un d'eux change.
+  const openMap = useMemo(() => (mask?.image ? openMapOf(mask.image, W, H) : null), [mask, W, H])
+  const bounceRequest = useMemo(() => {
+    const bands = pieces.map(p => ({
+      support: bandRect(stripBand(loop, p, laid, stripW / 2), stripW),
+      led: bandRect(stripBand(loop, p, laid, emitW / 2), emitW),
+    }))
+    const material = surfaceOf(mat.color, mat.roughness < 0.5)
+    return {
+      panel: {
+        width: W, height: H, face: R, depth: D, gap: gap + supportOffset, stripW, stripH,
+        strips: bands.map(b => b.support), emitters: bands.map(b => b.led),
+      },
+      surfaces: {
+        back: whiteBack ? surfaceOf(WHITE_BACK.color) : material,
+        rimEdge: material,
+        outside: material,
+        strip: { diffuse: STRIP_REFLECTANCE, index: 0, mirror: 0 },
+        wall: albedoOf(supportColor),
+        wallTint: linearRGB(supportColor),
+      },
+      openMap,
+      margin: glowMargin,
+    }
+  }, [pieces, loop, laid, stripW, stripH, emitW, mat.color, mat.roughness, whiteBack, W, H, R, D, gap, supportOffset, supportColor, openMap, glowMargin])
+  const bounceKey = useMemo(
+    () => (mask ? JSON.stringify({ ...bounceRequest, openMap: mask.uuid }) : null),
+    [bounceRequest, mask]
+  )
+  const bounce = useBounceField(bounceRequest, bounceKey, onLightStats)
 
   // Rendu physique : une source par couleur suivie le long du ruban (un dégradé reste un dégradé),
   // coupée aux coins, où la ligne des LED tourne en L comme sur le ruban dessiné
@@ -248,7 +325,6 @@ export default function LitPanel({
     const k = p * lv * haloOn.current
     const u = glowMaterial.uniforms
     u.uL.value = luminance * k
-    u.uLb.value = bounceLuminance * k
     u.uShade.value = haloOn.current
     u.uDepth.value = gap + D + supportOffset
     u.uMargin.value = glowMargin
@@ -258,13 +334,14 @@ export default function LitPanel({
     u.uRim.value = R
     u.uGap.value = gap + supportOffset
     u.uH.value = hLed
-    u.uHb.value = hBack
     u.uAlbedo.value.copy(supportLinear)
     u.uCount.value = pieces.length
+    u.uBounce.value = bounce.texture
+    u.uBounceTiles.value = bounce.texture ? bounce.tiles : 0
+    if (bounce.texture) u.uBounceEdge.value.set(0.5 / bounce.nx, 0.5 / bounce.ny)
     pieces.forEach((piece, i) => {
       const r = glowRects[i]
-      u.uEmit.value[i].set(r.emit.x0, r.emit.x1, r.emit.y0, r.emit.y1)
-      u.uBand.value[i].set(r.bounce.x0, r.bounce.x1, r.bounce.y0, r.bounce.y1)
+      u.uEmit.value[i].set(r.x0, r.x1, r.y0, r.y1)
       u.uSeg.value[i].set(piece.from[0], piece.from[1], piece.to[0], piece.to[1])
       u.uSegF.value[i].set(piece.start / laid, (piece.start + piece.length) / laid)
     })
@@ -319,6 +396,25 @@ export default function LitPanel({
           </mesh>
         ))}
       </group>
+
+      {/* Dos blanc de série : dos de la façade revêtu de blanc mat, découpes du motif ouvertes (même masque),
+          visible seulement depuis le creux ; et intérieur des bords du U. Le rendu physique en tient compte */}
+      {whiteBack && mask && (
+        <mesh position={[0, 0, faceBack - LINING_OFFSET]}>
+          <planeGeometry args={[W, H]} />
+          <meshStandardMaterial color={WHITE_BACK.color} roughness={0.9} alphaMap={mask} alphaTest={0.5} side={THREE.BackSide} />
+        </mesh>
+      )}
+      {whiteBack && (
+        <group position={[0, 0, gap + rimDepth / 2]}>
+          {linings.map((e, i) => (
+            <mesh key={i} position={e.p} rotation={e.r}>
+              <planeGeometry args={e.s} />
+              <meshStandardMaterial color={WHITE_BACK.color} roughness={0.9} />
+            </mesh>
+          ))}
+        </group>
+      )}
 
       {/* Chants de la façade (son épaisseur, à l'avant de la tranche du U) */}
       <group position={[0, 0, faceBack + T / 2]}>

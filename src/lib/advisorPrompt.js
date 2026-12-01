@@ -13,7 +13,7 @@ Options disponibles dans le configurateur :
 - Tailles : S (40×20cm, 59€), M (60×30cm, 89€), L (80×40cm, 129€), XL (120×60cm, 189€)
 - Motifs : arbre-de-vie (Arbre de Vie), mandala (Mandala), cerf (Cerf)
 - Matériaux : acrylic-black (Acrylique Noir), acrylic-white (Acrylique Blanc), acrylic-smoked (Acrylique Fumé), birch-plywood (Contreplaqué Bouleau), mdf-black (MDF Noir)
-- Panneau : façade découpée au laser (4 mm en acrylique, 6 mm en bois ou MDF) et bords qui reviennent vers le mur, en U, 2 cm d'épaisseur en tout. Le ruban LED est livré dans le colis, non posé : le client le colle lui-même au fond du creux, contre le bord.
+- Panneau : façade découpée au laser (4 mm en acrylique, 6 mm en bois ou MDF) et bords qui reviennent vers le mur, en U, 2 cm d'épaisseur en tout. Le ruban LED est livré dans le colis, non posé : le client le colle lui-même au fond du creux, contre le bord. En acrylique noir et fumé, le dos du panneau (fond du creux et intérieur des bords) est blanc de série, sans supplément : invisible une fois posé, il renvoie vers le centre du motif la lumière qu'un dos noir absorberait, ce qui compte surtout sur les grands formats.
 - Éclairage (lightModel) : ${LIGHTING_OPTIONS}. Avec Philips Hue, le client change couleurs et dégradés quand il veut dans l'application Hue.
 - Teinte (ledPreset) : warm (Blanc chaud 2700 K), neutral (Blanc neutre 4000 K), cold (Blanc froid 6500 K) ; avec Philips Hue seulement : violet, red, green, blue, orange, ou les dégradés coucher-de-soleil, aurore, ocean, braise
 

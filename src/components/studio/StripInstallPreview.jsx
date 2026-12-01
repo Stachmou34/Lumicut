@@ -6,6 +6,7 @@ import {
 import { stripSection } from '../../lib/lighting/lightingCatalog'
 import { gradientAt, mixHex } from '../../lib/lighting/colorTemperature'
 import { panelProfile } from '../../lib/panelProfile'
+import { hasWhiteBack } from '../../lib/panelMaterials'
 import { stripLoop, loopPoint, loopPolyline, NOTCH_WIDTH_MM, NOTCH_DEPTH_MM, STRIP_START_MM } from '../../lib/stripLayout'
 import { computeFixingHoles, HOLE_INSET_CM } from '../../lib/fixings'
 import { buildCutMask } from '../../lib/cutMask'
@@ -135,7 +136,8 @@ function Scissors() {
 
 // Loupe : coupe du bord du bas à l'échelle (×2,4), ruban collé au fond du creux contre le bord,
 // face lumineuse tournée vers le mur. La section du ruban s'anime quand on change de modèle.
-function SectionLens({ G, section, lit, color, reduced }) {
+// whiteBack : dos blanc de série (fond du creux et intérieur du bord), dessiné en liseré clair.
+function SectionLens({ G, section, lit, color, reduced, whiteBack = false }) {
   const uid = useId().replace(/:/g, '')
   const k = 2.4
   const xF = 26 // dos de la façade (fond du creux)
@@ -159,6 +161,7 @@ function SectionLens({ G, section, lit, color, reduced }) {
         {/* Façade (à gauche) et bord du bas */}
         <rect x={xF - face * k} y="-2" width={face * k} height={yR + G.rimMm * k + 2} className="fill-slate-600" />
         <rect x={xF - face * k} y={yR} width={xU - xF + face * k} height={G.rimMm * k} className="fill-slate-600" />
+        {whiteBack && <path d={`M ${xF + 0.5} -2 V ${yR - 0.5} H ${xU}`} className="fill-none stroke-stone-200" strokeWidth="1" />}
         {/* Ruban : support blanc, face lumineuse vers le mur */}
         <motion.rect x={xF} initial={false} animate={{ y: yR - sw, width: sh, height: sw }} transition={transition}
           className={`fill-slate-100 stroke-slate-400 ${section.known ? '' : '[stroke-dasharray:2_1.5]'}`} strokeWidth="0.7" />
@@ -233,6 +236,7 @@ export default function StripInstallPreview({ state, lighting, pinned = true, gu
   const maskUrl = useMotifMask(state)
 
   const profile = panelProfile(state.material)
+  const whiteBack = hasWhiteBack(state.material)
   const G = useMemo(() => stageGeometry(state.width, state.height, profile), [state.width, state.height, profile.rimMm, profile.hollowMm]) // eslint-disable-line react-hooks/exhaustive-deps
   const section = stripSection(state.lightModel)
   const hue = lighting.hue
@@ -508,9 +512,10 @@ export default function StripInstallPreview({ state, lighting, pinned = true, gu
               <polygon points={pointsOf([proj(G, PW, 0, G.floorMm), proj(G, PW, PH, G.floorMm), proj(G, PW, PH, G.depthMm), proj(G, PW, 0, G.depthMm)])} className="fill-slate-800 stroke-slate-600" />
             </g>
 
-            {/* Fond du creux : dos de la façade, avec le motif découpé (vu de dos) */}
+            {/* Fond du creux : dos de la façade, avec le motif découpé (vu de dos) ; blanc sur l'acrylique
+                noir et fumé (dos blanc de série) */}
             <g mask={maskUrl ? `url(#mm-${uid})` : undefined}>
-              <polygon points={pointsOf(floor)} className="fill-slate-800" />
+              <polygon points={pointsOf(floor)} className={whiteBack ? 'fill-stone-300' : 'fill-slate-800'} />
               {/* Lumière renvoyée par le mur sur le dos de la façade */}
               <motion.polygon points={pointsOf(floor)} initial={false} animate={{ fill: mainColor }} transition={{ duration: 0.7 }}
                 style={{ opacity: washOpacity }} />
@@ -520,8 +525,8 @@ export default function StripInstallPreview({ state, lighting, pinned = true, gu
             ))}
 
             {/* Parois intérieures visibles du creux (bas et gauche) */}
-            <polygon points={pointsOf([proj(G, r, PH - r, 0), proj(G, PW - r, PH - r, 0), proj(G, PW - r, PH - r, G.floorMm), proj(G, r, PH - r, G.floorMm)])} className="fill-slate-600" />
-            <polygon points={pointsOf([proj(G, r, r, 0), proj(G, r, PH - r, 0), proj(G, r, PH - r, G.floorMm), proj(G, r, r, G.floorMm)])} className="fill-slate-700" />
+            <polygon points={pointsOf([proj(G, r, PH - r, 0), proj(G, PW - r, PH - r, 0), proj(G, PW - r, PH - r, G.floorMm), proj(G, r, PH - r, G.floorMm)])} className={whiteBack ? 'fill-stone-100' : 'fill-slate-600'} />
+            <polygon points={pointsOf([proj(G, r, r, 0), proj(G, r, PH - r, 0), proj(G, r, PH - r, G.floorMm), proj(G, r, r, G.floorMm)])} className={whiteBack ? 'fill-stone-200' : 'fill-slate-700'} />
 
             {/* Ruban : tranche, support blanc, LED */}
             <motion.path d={sideD} className="fill-none stroke-slate-400" style={{ strokeWidth: wpx }} strokeLinejoin="miter" />
@@ -677,7 +682,7 @@ export default function StripInstallPreview({ state, lighting, pinned = true, gu
         {/* Coupe du bord et chiffres du ruban pour ce panneau */}
         <div className="flex items-center gap-4 px-4 py-3 mt-1 border-t border-slate-800/80">
           <figure className="flex flex-col items-center gap-1 flex-shrink-0">
-            <SectionLens G={G} section={section} lit={lit} color={mainColor} reduced={reduced} />
+            <SectionLens G={G} section={section} lit={lit} color={mainColor} reduced={reduced} whiteBack={whiteBack} />
             <figcaption className="text-[10px] text-slate-500">coupe du bord</figcaption>
           </figure>
           <dl className="flex-1 grid grid-cols-2 gap-x-3 gap-y-2">

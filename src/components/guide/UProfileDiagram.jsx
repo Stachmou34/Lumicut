@@ -2,6 +2,7 @@ import { useId } from 'react'
 
 // Coupe complète du panneau en U : épaisseurs agrandies trois fois, panneau raccourci au milieu.
 // Pièce à gauche, mur à droite : la lumière du ruban rebondit sur le mur, fait le halo et ressort par le motif.
+// Liseré blanc : dos blanc de série de l'acrylique noir et fumé (dos de la façade et intérieur des bords).
 const XF = 150 // avant de la façade
 const XB = 162 // dos de la façade, au fond du creux
 const XS = 180 // face lumineuse du ruban
@@ -24,6 +25,7 @@ const LABELS = [
   [[171, 70], [138, 76], ['ruban collé au fond,', 'contre le bord']],
   [[156, 122], [138, 118], ['façade 4 mm', 'avec le motif']],
   [[195, 300], [138, 300], ['creux de 16 mm']],
+  [[XB + 1, 326], [138, 336], ['dos blanc (acrylique', 'noir ou fumé)']],
 ]
 
 function Dim({ x0, x1, y, children }) {
@@ -40,7 +42,7 @@ export default function UProfileDiagram({ className = '' }) {
   const uid = useId().replace(/:/g, '')
   return (
     <svg viewBox="0 0 320 420" className={className} role="img"
-      aria-label="Coupe du panneau en U de 2 cm : façade de 4 mm avec le motif, bords de 4 mm qui reviennent vers le mur, ruban collé au fond du creux contre chaque bord ; la lumière rebondit sur le mur, fait le halo et ressort par le motif.">
+      aria-label="Coupe du panneau en U de 2 cm : façade de 4 mm avec le motif, bords de 4 mm qui reviennent vers le mur, ruban collé au fond du creux contre chaque bord, dos blanc en acrylique noir ou fumé ; la lumière rebondit sur le mur, fait le halo et ressort par le motif.">
       <defs>
         <pattern id={`h-${uid}`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="7" className="stroke-slate-700" strokeWidth="1.1" />
@@ -71,6 +73,13 @@ export default function UProfileDiagram({ className = '' }) {
       {[200, 220].map(y => (
         <polyline key={y} points={[0, 1, 2, 3, 4].map(i => `${XF - 6 + 6 * i},${y + (i % 2 ? 2.5 : -2.5)}`).join(' ')} className="fill-none stroke-slate-400" />
       ))}
+
+      {/* Dos blanc : dos de la façade (entre les découpes) et intérieur des bords */}
+      <g className="stroke-stone-100" strokeWidth="1.6">
+        {WEB.map(([y0, y1]) => <line key={y0} x1={XB + 0.8} y1={Math.max(y0, YT1)} x2={XB + 0.8} y2={Math.min(y1, YB0)} />)}
+        <line x1={XB} y1={YT1 + 0.8} x2={XT} y2={YT1 + 0.8} />
+        <line x1={XB} y1={YB0 - 0.8} x2={XT} y2={YB0 - 0.8} />
+      </g>
 
       {/* Rubans collés au fond du creux, contre chaque bord, face lumineuse vers le mur */}
       {STRIPS.map(y0 => (

@@ -3,6 +3,7 @@ import { useAdminStore, STATUS_CONFIG, MATERIAL_LABELS, MOTIF_LABELS } from '../
 import { motifSvgForProduction } from '../../lib/library/productionSvg'
 import { lightingBomLines } from '../../lib/lighting/lightingCatalog'
 import { materialLabel } from '../../lib/materials'
+import { hasWhiteBack } from '../../lib/panelMaterials'
 import { escapeHtml } from '../../lib/escapeHtml'
 
 // Adresse en lignes : commandes du site (line1, postal_code) et données de démo (street, zip)
@@ -15,9 +16,14 @@ function addressLines(address = {}) {
   ].filter(Boolean)
 }
 
+// Matière d'un panneau pour l'atelier : acrylique noir et fumé avec leur dos blanc de série (voir WHITE_BACK)
+function materialForWorkshop(id, label) {
+  return `${label}${hasWhiteBack(id) ? ' · dos blanc' : ''}`
+}
+
 // Description courte d'un panneau commandé (commandes passées depuis l'enregistrement de tous les articles)
 function itemTitle(item) {
-  return `${item.quantity} × ${item.motifName ?? item.motifId ?? 'Panneau'} — ${item.width}×${item.height} cm · ${materialLabel(item.material)}`
+  return `${item.quantity} × ${item.motifName ?? item.motifId ?? 'Panneau'} — ${item.width}×${item.height} cm · ${materialForWorkshop(item.material, materialLabel(item.material))}`
 }
 
 function itemOptions(item) {
@@ -50,7 +56,7 @@ function printDeliveryNote(order) {
   const panelRows = items
     ? items.map(item => `<div class="row"><span>${e(itemTitle(item))}</span><span>${e(itemOptions(item).join(' · '))}</span></div>`).join('')
     : `<div class="row"><span class="label">Taille</span><span>${e(order.config?.size)}</span></div>
-    <div class="row"><span class="label">Matériau</span><span>${e(MATERIAL_LABELS[order.config?.material] ?? order.config?.material)}</span></div>
+    <div class="row"><span class="label">Matériau</span><span>${e(materialForWorkshop(order.config?.material, MATERIAL_LABELS[order.config?.material] ?? order.config?.material))}</span></div>
     <div class="row"><span class="label">Motif</span><span>${e(MOTIF_LABELS[order.config?.motif] ?? order.config?.motif)}</span></div>
     <div class="row"><span class="label">LED</span><span>${e(order.config?.led)}</span></div>
     ${order.config?.engraving ? `<div class="row"><span class="label">Gravure</span><span>${e(order.config.engraving)}</span></div>` : ''}`
@@ -201,7 +207,7 @@ export default function OrderDetailModal({ order, onClose }) {
             <div className="grid grid-cols-2 gap-2 text-sm">
               {[
                 ['Taille', order.config?.size],
-                ['Matériau', MATERIAL_LABELS[order.config?.material] ?? order.config?.material],
+                ['Matériau', materialForWorkshop(order.config?.material, MATERIAL_LABELS[order.config?.material] ?? order.config?.material)],
                 ['Motif', MOTIF_LABELS[order.config?.motif] ?? order.config?.motif],
                 ['LED (aperçu)', order.config?.led],
                 ['Variateur', order.config?.dimmer ? 'Oui' : 'Non'],

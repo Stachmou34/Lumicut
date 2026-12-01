@@ -3,6 +3,7 @@ import { computePrice, OPTION_PRICES } from '../../lib/computePrice'
 import { formatEuros, formatSurcharge } from '../../lib/formatEuros'
 import { motifLabel } from '../../lib/panelDesign'
 import { materialLabel } from '../../lib/materials'
+import { hasWhiteBack } from '../../lib/panelMaterials'
 import { getFixing } from '../../lib/fixings'
 import { getPlacementLabel } from '../../lib/rooms'
 import { isLibraryMotif } from '../../lib/library/libraryClient'
@@ -98,7 +99,12 @@ export default function RecapStep({ onStep }) {
       value: `${sizePreset !== 'custom' ? sizePreset : 'Sur mesure'} · ${width} × ${height} cm`,
       amount: formatEuros(price.base),
     },
-    { step: 'material', label: 'Matériau', value: `${materialLabel(material)} · panneau en U de ${PANEL_DEPTH_MM / 10} cm`, amount: formatSurcharge(price.material) },
+    {
+      step: 'material',
+      label: 'Matériau',
+      value: `${materialLabel(material)} · panneau en U de ${PANEL_DEPTH_MM / 10} cm${hasWhiteBack(material) ? ' · dos blanc' : ''}`,
+      amount: formatSurcharge(price.material),
+    },
     {
       step: 'led',
       label: 'Éclairage',

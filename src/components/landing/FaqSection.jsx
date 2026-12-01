@@ -18,6 +18,10 @@ const QUESTIONS = [
     link: { to: '/pose', label: 'Voir le guide de pose' },
   },
   {
+    q: 'Pourquoi le dos du panneau est-il blanc ?',
+    a: () => 'En acrylique noir ou fumé, le dos de la façade et l’intérieur du U sont blancs, de série et sans supplément. Ce dos ne se voit pas une fois le panneau posé : la lumière que le mur renvoie vers le panneau repart vers le mur au lieu d’être absorbée, et gagne le centre du motif.',
+  },
+  {
     q: 'Quelle taille choisir ?',
     a: () => 'Dans le studio, vous comparez votre panneau à une silhouette de 1,70 m et vous le voyez en 3D, au mur ou au plafond, dans plusieurs pièces.',
   },

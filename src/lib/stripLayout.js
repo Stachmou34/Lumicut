@@ -99,3 +99,12 @@ export function stripBand(loop, piece, laid, half) {
     horizontal: Math.abs(dx) > Math.abs(dy),
   }
 }
+
+// Rectangle (aligné sur les axes) d'une bande de stripBand, de largeur donnée : { x0, x1, y0, y1 }
+export function bandRect(band, width) {
+  const [cx, cy] = band.center
+  const half = band.length / 2
+  return band.horizontal
+    ? { x0: cx - half, x1: cx + half, y0: cy - width / 2, y1: cy + width / 2 }
+    : { x0: cx - width / 2, x1: cx + width / 2, y0: cy - half, y1: cy + half }
+}

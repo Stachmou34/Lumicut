@@ -2,10 +2,12 @@ import * as THREE from 'three'
 
 // Lumière du ruban sur le support (mur ou plafond), en rendu temps réel : même calcul que
 // src/lib/haloLight.js, point par point dans le shader. Éclairement exact de chaque morceau de ruban
-// (rectangle lumineux parallèle au support), rayons arrêtés par les bords du U, puis premier rebond
-// estimé (bande du dos du panneau éclairée par le support). Le résultat s'ajoute à l'éclairage de
-// la pièce (dans le tampon linéaire, avant le bloom et la compression des hautes lumières).
-// Couleurs : celle du ruban au plus près du point, ce qui déroule un dégradé autour du panneau.
+// (rectangle lumineux parallèle au support), rayons arrêtés par les bords du U, plus la lumière des
+// rebonds entre le support et le dos du panneau, calculée par tracé de photons (bounceField) et lue
+// dans une texture (un carreau par morceau de ruban). Le résultat s'ajoute à l'éclairage de la pièce
+// (dans le tampon linéaire, avant le bloom et la compression des hautes lumières).
+// Couleurs : celle du ruban au plus près du point, ce qui déroule un dégradé autour du panneau ; pour
+// les rebonds, la couleur du milieu de chaque morceau (la lumière renvoyée est déjà mélangée).
 // Ombre du panneau sur le support : le mur caché derrière le panneau ne reçoit la lumière de la pièce
 // que par la fente entre le panneau et le mur, et le panneau masque une partie de la pièce au mur qui
 // l'entoure. L'éclairage déjà dessiné du support est multiplié par cette part de pièce visible
@@ -17,8 +19,10 @@ export const GLOW_COLORS = 24
 
 const vertexShader = /* glsl */ `
   varying vec2 vPos;
+  varying vec2 vUv;
   void main() {
     vPos = position.xy;
+    vUv = uv;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `
@@ -30,20 +34,21 @@ const fragmentShader = /* glsl */ `
   uniform float uRim;          // épaisseur des bords du U
   uniform float uGap;          // hauteur du dos du U au-dessus du support
   uniform float uH;            // hauteur de la face lumineuse du ruban au-dessus du support
-  uniform float uHb;           // hauteur du dos du panneau (rebond)
   uniform float uL;            // luminance du ruban (allumage et intensité compris)
-  uniform float uLb;           // luminance de la bande de rebond
   uniform vec3 uAlbedo;        // couleur du support (lumière linéaire)
   uniform int uCount;          // morceaux de ruban posés
   uniform vec4 uEmit[PIECES];  // partie lumineuse de chaque morceau : x0, x1, y0, y1
-  uniform vec4 uBand[PIECES];  // bande du dos du panneau le long du morceau
   uniform vec4 uSeg[PIECES];   // ligne médiane du morceau : départ (xy), arrivée (zw)
   uniform vec2 uSegF[PIECES];  // position le long du ruban (0 → 1) au départ et à l'arrivée
   uniform vec3 uColors[COLORS];
   uniform float uDepth;        // saillie du panneau : du support à sa face avant
   uniform float uShade;        // ombre du panneau (0 : panneau décollé du support, 1 : posé)
   uniform float uMargin;       // marge de la surface dessinée autour du panneau
+  uniform sampler2D uBounce;   // rebonds : éclairement pour une luminance de 1, un carreau par morceau
+  uniform int uBounceTiles;    // carreaux calculés (0 : pas encore de calcul)
+  uniform vec2 uBounceEdge;    // demi-maille du relevé (coordonnées d'un carreau)
   varying vec2 vPos;
+  varying vec2 vUv;
 
 
   // Coin de rectangle à l'aplomb du point (unités de la hauteur de la source)
@@ -95,7 +100,8 @@ const fragmentShader = /* glsl */ `
   void main() {
     vec2 p = vPos;
     vec4 v = visibleRect(p, uH);
-    vec4 vb = visibleRect(p, uHb);
+    // Relevé des rebonds : il couvre exactement la surface dessinée (sans déborder d'un carreau à l'autre)
+    vec2 q = clamp(vUv, uBounceEdge, 1.0 - uBounceEdge);
     vec3 e = vec3(0.0);
     for (int k = 0; k < PIECES; k++) {
       if (k >= uCount) break;
@@ -103,10 +109,12 @@ const fragmentShader = /* glsl */ `
       vec2 d = seg.zw - seg.xy;
       float t = clamp(dot(p - seg.xy, d) / max(dot(d, d), 1e-9), 0.0, 1.0);
       vec3 c = colorAt(mix(uSegF[k].x, uSegF[k].y, t));
-      float f = uL * rectFactor(clipRel(uEmit[k], v, p), uH);
-      // Rebond sur le dos du panneau (calcul évité quand il n'y en a pas)
-      if (uLb > 0.0) f += uLb * rectFactor(clipRel(uBand[k], vb, p), uHb);
-      e += c * f;
+      e += c * (uL * rectFactor(clipRel(uEmit[k], v, p), uH));
+      // Rebonds de la lumière de ce morceau (déjà teintés par le support et le dos du panneau)
+      if (k < uBounceTiles) {
+        vec3 b = texture2D(uBounce, vec2(q.x, (float(k) + q.y) / float(uBounceTiles))).rgb;
+        e += colorAt(0.5 * (uSegF[k].x + uSegF[k].y)) * b * uL;
+      }
     }
     // Luminance du support : réflectance × éclairement / π ; alpha = part de la pièce visible
     gl_FragColor = vec4(uAlbedo * e * 0.3183098862, mix(1.0, roomVisibility(p), uShade));
@@ -123,19 +131,19 @@ export function createSupportGlowMaterial() {
       uRim: { value: 0.004 },
       uGap: { value: 0.03 },
       uH: { value: 0.04 },
-      uHb: { value: 0.046 },
       uL: { value: 0 },
-      uLb: { value: 0 },
       uAlbedo: { value: new THREE.Color(0.8, 0.8, 0.8) },
       uCount: { value: 0 },
       uEmit: { value: vec4s() },
-      uBand: { value: vec4s() },
       uSeg: { value: vec4s() },
       uSegF: { value: Array.from({ length: GLOW_PIECES }, () => new THREE.Vector2()) },
       uColors: { value: Array.from({ length: GLOW_COLORS }, () => new THREE.Color(1, 1, 1)) },
       uDepth: { value: 0.05 },
       uShade: { value: 1 },
       uMargin: { value: 0.15 },
+      uBounce: { value: null },
+      uBounceTiles: { value: 0 },
+      uBounceEdge: { value: new THREE.Vector2(0.01, 0.01) },
     },
     vertexShader,
     fragmentShader,
