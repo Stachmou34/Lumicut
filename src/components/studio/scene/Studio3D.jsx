@@ -12,7 +12,8 @@ import { textAnchor } from '../../../lib/panelLayout'
 import { useDamped } from '../../../lib/useDamped'
 import LitPanel from './LitPanel'
 import { lightingFor, stripSection } from '../../../lib/lighting/lightingCatalog'
-import { lumensPerMeter } from '../../../lib/lightPhysics'
+import { lumensPerMeter, EMITTING_SHARE } from '../../../lib/lightPhysics'
+import { motifLightRatio, nightAdaptation } from '../../../lib/haloLight'
 import PhysicalRender from './PhysicalRender'
 import StudioEffects from './StudioEffects'
 import RoomScene from './RoomScene'
@@ -386,6 +387,19 @@ export default function Studio3D({ focus, focusTick = 0 }) {
   const thickness = profile.depthMm / 1000
   const hollow = profile.hollowMm / 1000
   const mount = computeMount(room, placement, gap)
+  // Adaptation de l'œil le soir : selon la lumière que reçoit la zone du motif (format, déport, ruban ;
+  // panneau suspendu : le plafond est plus loin). Voir nightAdaptation
+  const section = stripSection(s.lightModel)
+  const adaptation = useMemo(() => nightAdaptation(motifLightRatio({
+    width: s.width / 100,
+    height: s.height / 100,
+    gap: gap + (placement === 'pendant' ? room.pendantDrop ?? 0.45 : 0),
+    rim: profile.rimMm / 1000,
+    rimDepth: (profile.depthMm - profile.faceMm) / 1000,
+    stripW: section.widthMm / 1000,
+    stripH: section.heightMm / 1000,
+    emitW: (section.widthMm / 1000) * EMITTING_SHARE,
+  })), [s.width, s.height, gap, placement, room.pendantDrop, profile.rimMm, profile.depthMm, profile.faceMm, section.widthMm, section.heightMm])
   // Dos du panneau (étape Éclairage, au mur, au plafond ou suspendu) : le panneau se décolle de son support
   // et se retourne pour montrer le creux en U, le ruban collé contre le bord et l'encoche du câble
   const [backView, setBackView] = useState(false)
@@ -531,7 +545,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
               onProgress={setPtProgress}
             />
           )}
-          <StudioEffects ref={composerRef} night={nightLook} />
+          <StudioEffects ref={composerRef} night={nightLook} adaptation={adaptation} />
         </Suspense>
       </Canvas>
 

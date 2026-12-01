@@ -151,3 +151,15 @@ test('largeur du halo direct affichée au client : environ 2, 3 et 4 cm avec 20,
   const cm = [20, 30, 40].map(mm => Math.round(reach(mm) * 100))
   assert.deepEqual(cm, [2, 3, 4])
 })
+
+test('adaptation de l’œil le soir : rien jusqu’au format M, puis une exposition plus longue pour les grands panneaux', () => {
+  const at = (w, h, gap = 0.03) => lib.nightAdaptation(lib.motifLightRatio({ width: w, height: h, gap, rim: R, rimDepth: 0.016, stripW, stripH, emitW }))
+  assert.equal(at(0.4, 0.2), 1)
+  assert.ok(Math.abs(at(0.6, 0.3) - 1) < 1e-9)
+  const L = at(0.8, 0.4)
+  const XL = at(1.2, 0.6)
+  assert.ok(L > 1.4 && L < 2, `L : ${L}`)
+  assert.ok(XL > L && XL <= lib.MAX_ADAPTATION, `XL : ${XL}`)
+  // Plus de déport, plus de lumière au centre : moins d'adaptation
+  assert.ok(at(0.8, 0.4, 0.04) < L)
+})

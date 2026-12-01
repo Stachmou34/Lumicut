@@ -1,7 +1,8 @@
 import { forwardRef, useEffect, useMemo } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { EffectComposer } from '@react-three/postprocessing'
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from 'postprocessing'
+import { useDamped } from '../../../lib/useDamped'
 
 // Traitement de l'image de la vue 3D, comme un appareil photo : la scène est calculée en lumière
 // linéaire (valeurs au-delà du blanc de l'écran possibles), puis
@@ -13,7 +14,9 @@ import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from '
 // Le rendu physique (PhysicalRender) pose son image juste avant ces effets : même traitement.
 // Les effets sont créés une fois et réglés ensuite : leur ordre dans la chaîne ne change jamais.
 
-// Exposition, comme un appareil photo en réglage automatique : plus longue le soir, dans la pièce sombre
+// Exposition, comme un appareil photo en réglage automatique : plus longue le soir, dans la pièce sombre.
+// adaptation (≥ 1) : l'œil qui s'habitue à la lumière du motif d'un grand panneau (nightAdaptation),
+// appliquée le soir et en fondu quand le format change
 const EXPOSURE = { night: 1.3, day: 1 }
 
 // Bloom : seuil en luminance linéaire (1 = blanc de l'écran)
@@ -22,7 +25,7 @@ const BLOOM = {
   day: { threshold: 1.1, smoothing: 0.3, intensity: 0.25, radius: 0.55 },
 }
 
-const StudioEffects = forwardRef(function StudioEffects({ night }, ref) {
+const StudioEffects = forwardRef(function StudioEffects({ night, adaptation = 1 }, ref) {
   const invalidate = useThree(s => s.invalidate)
   const gl = useThree(s => s.gl)
   const bloom = useMemo(() => new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true }), [])
@@ -34,9 +37,14 @@ const StudioEffects = forwardRef(function StudioEffects({ night }, ref) {
     bloom.luminanceMaterial.smoothing = b.smoothing
     bloom.intensity = b.intensity
     bloom.mipmapBlurPass.radius = b.radius
-    gl.toneMappingExposure = night ? EXPOSURE.night : EXPOSURE.day
     invalidate()
-  }, [night, bloom, gl, invalidate])
+  }, [night, bloom, invalidate])
+
+  // Exposition en fondu (jour, soir, adaptation au format)
+  const exposure = useDamped(night ? EXPOSURE.night * adaptation : EXPOSURE.day, 4)
+  useFrame(() => {
+    gl.toneMappingExposure = exposure.current
+  })
 
   useEffect(() => () => {
     bloom.dispose()

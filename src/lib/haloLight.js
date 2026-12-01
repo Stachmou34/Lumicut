@@ -128,3 +128,37 @@ export function directHaloReach({ gap, rim, rimDepth, stripW, stripH, emitW }, f
   }
   return reach
 }
+
+// Lumière reçue par la zone du motif (moyenne sur le centre du panneau, la moitié de sa largeur et de sa
+// hauteur), rapportée à celle de la zone la plus claire, sous le ruban (lumière directe). Mesures en m.
+export function motifLightRatio({ width, height, gap, rim, rimDepth, stripW, stripH, emitW }) {
+  const h = gap + rimDepth - Math.min(stripH, rimDepth - 0.001)
+  const geo = { halfW: width / 2, halfH: height / 2, rim, gap }
+  const cx = width / 2 - rim - stripW / 2
+  const cy = height / 2 - rim - stripW / 2
+  const e = emitW / 2
+  const emitters = [
+    { x0: -cx, x1: cx, y0: cy - e, y1: cy + e, h, L: 1 },
+    { x0: -cx, x1: cx, y0: -cy - e, y1: -cy + e, h, L: 1 },
+    { x0: cx - e, x1: cx + e, y0: -cy + e, y1: cy - e, h, L: 1 },
+    { x0: -cx - e, x1: -cx + e, y0: -cy + e, y1: cy - e, h, L: 1 },
+  ]
+  const under = supportIrradiance(0, cy, geo, emitters)
+  let sum = 0
+  for (let i = 0; i < 5; i++) {
+    for (let j = 0; j < 5; j++) sum += supportIrradiance((i / 4 - 0.5) * 0.5 * width, (j / 4 - 0.5) * 0.5 * height, geo, emitters)
+  }
+  return sum / 25 / under
+}
+
+// Adaptation de l'œil, le soir : dans une pièce sombre, l'œil s'habitue à la lumière du motif. Sur un grand
+// panneau, le motif reçoit bien moins de lumière que les bords : l'exposition s'allonge un peu
+// (adaptation partielle, exposant 0,6), à partir du format M avec 30 mm de déport, sans dépasser ×2 :
+// au-delà, la pièce éclairée par sa lampe paraîtrait en plein jour et le halo blanchirait.
+// Le rapport entre les bords et le centre reste celui de la physique ; seule l'exposition change.
+const REFERENCE_RATIO = motifLightRatio({ width: 0.6, height: 0.3, gap: 0.03, rim: 0.004, rimDepth: 0.016, stripW: 0.0145, stripH: 0.006, emitW: 0.0087 })
+export const MAX_ADAPTATION = 2
+export function nightAdaptation(ratio) {
+  if (!(ratio > 0)) return 1
+  return Math.min(MAX_ADAPTATION, Math.max(1, (REFERENCE_RATIO / ratio) ** 0.6))
+}
