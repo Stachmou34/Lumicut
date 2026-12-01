@@ -74,3 +74,34 @@ test('section du ruban : cotes publiées, sinon hypothèse signalée', () => {
   assert.equal(lib.stripSection('hue-flux-ultra').known, false)
   assert.equal(lib.stripSection('standard').widthMm, 15)
 })
+
+test('aux angles, les bandes du ruban tournent en L : ni recouvrement, ni trou, ni dépassement', () => {
+  // Panneau 60 × 30 cm, ruban de 14,5 mm contre un bord de 4 mm ; bandes du support et des LED
+  const loop = lib.stripLoop(60, 30, 0.4 + 1.45 / 2, lib.STRIP_START_MM / 10)
+  for (const width of [1.45, 0.87]) {
+    for (const laid of [loop.length, loop.length * 0.8]) {
+      const rects = lib.loopPieces(loop, 0, laid).map(p => {
+        const b = lib.stripBand(loop, p, laid, width / 2)
+        const hx = (b.horizontal ? b.length : width) / 2
+        const hy = (b.horizontal ? width : b.length) / 2
+        return { x0: b.center[0] - hx, x1: b.center[0] + hx, y0: b.center[1] - hy, y1: b.center[1] + hy }
+      })
+      for (let i = 0; i < rects.length; i++) {
+        for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i]
+          const c = rects[j]
+          const ox = Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0)
+          const oy = Math.min(a.y1, c.y1) - Math.max(a.y0, c.y0)
+          assert.ok(ox <= 1e-9 || oy <= 1e-9, `bandes ${i} et ${j} superposées`)
+        }
+      }
+      // Surface totale = longueur posée × largeur : rien ne manque au coude, rien ne déborde
+      const area = rects.reduce((s, r) => s + (r.x1 - r.x0) * (r.y1 - r.y0), 0)
+      assert.ok(Math.abs(area - laid * width) < 1e-6, `${area} ≠ ${laid * width}`)
+      // Aucune bande ne sort du contour extérieur du ruban
+      const outerX = 30 - 0.4
+      const outerY = 15 - 0.4
+      for (const r of rects) assert.ok(r.x1 <= outerX + 1e-9 && r.x0 >= -outerX - 1e-9 && r.y1 <= outerY + 1e-9 && r.y0 >= -outerY - 1e-9)
+    }
+  }
+})

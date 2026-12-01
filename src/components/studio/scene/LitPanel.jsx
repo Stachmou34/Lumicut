@@ -4,7 +4,7 @@ import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { buildCutMask } from '../../../lib/cutMask'
 import { getPanelMaterial, buildWoodGrainCanvas, safeHexColor } from '../../../lib/panelMaterials'
 import { panelProfile } from '../../../lib/panelProfile'
-import { stripLoop, loopPieces, stripSamples, LOOP_SIDES, NOTCH_WIDTH_MM, NOTCH_DEPTH_MM, STRIP_START_MM } from '../../../lib/stripLayout'
+import { stripLoop, loopPieces, stripSamples, stripBand, LOOP_SIDES, NOTCH_WIDTH_MM, NOTCH_DEPTH_MM, STRIP_START_MM } from '../../../lib/stripLayout'
 import { gradientAt } from '../../../lib/lighting/colorTemperature'
 import { useDamped, useDampedColors } from '../../../lib/useDamped'
 import { stripLuminance, EMITTING_SHARE, FALLBACK_LUMENS_PER_M } from '../../../lib/lightPhysics'
@@ -174,29 +174,21 @@ export default function LitPanel({
     { p: [-W / 2 + R / 2, 0, 0], s: [R, H - 2 * R, rimDepth] },
   ]
 
-  // Morceaux droits du ruban, prolongés d'une demi-largeur dans les coins (ruban plié à 90°)
-  const stripBoxes = pieces.map((p, j) => {
-    const before = j > 0 ? stripW / 2 : 0
-    const after = j < pieces.length - 1 ? stripW / 2 : 0
-    const dx = (p.to[0] - p.from[0]) / p.length
-    const dy = (p.to[1] - p.from[1]) / p.length
-    const shift = (after - before) / 2
-    return {
-      side: p.side,
-      center: [(p.from[0] + p.to[0]) / 2 + dx * shift, (p.from[1] + p.to[1]) / 2 + dy * shift],
-      length: p.length + before + after,
-      angle: Math.atan2(dy, dx),
-      horizontal: Math.abs(dx) > Math.abs(dy),
-      // Point du ruban (0 → 1) au milieu du morceau : donne sa couleur
-      sample: Math.min(SAMPLES - 1, Math.floor(((p.start + p.length / 2) / laid) * SAMPLES)),
-    }
-  })
-  const bySide = Object.fromEntries(stripBoxes.map(b => [b.side, b]))
-
   // Lumière du ruban : surface émettrice réelle (les LED, sur 60 % de la largeur du ruban) et luminance
   // réelle, tirée du flux annoncé (mêmes valeurs pour le rendu temps réel et le rendu physique)
   const emitW = stripW * EMITTING_SHARE
   const luminance = stripLuminance(lumensPerMeter, stripW)
+
+  // Morceaux droits du ruban (ruban plié à 90° dans les coins) : le support et la ligne des LED
+  // tournent en L, sans se croiser ni dépasser aux angles (stripBand)
+  const stripBoxes = pieces.map(p => ({
+    side: p.side,
+    support: stripBand(loop, p, laid, stripW / 2),
+    led: stripBand(loop, p, laid, emitW / 2),
+    // Point du ruban (0 → 1) au milieu du morceau : donne sa couleur
+    sample: Math.min(SAMPLES - 1, Math.floor(((p.start + p.length / 2) / laid) * SAMPLES)),
+  }))
+  const bySide = Object.fromEntries(stripBoxes.map(b => [b.side, b]))
 
   // Lumière calculée sur le support (temps réel) : hauteurs mesurées depuis le support (panneau
   // suspendu : le plafond est supportOffset plus loin), rectangles lumineux des morceaux de ruban,
@@ -204,7 +196,7 @@ export default function LitPanel({
   const hLed = zLed + supportOffset
   const hBack = faceBack + supportOffset
   const bandW = Math.max(0.005, Math.min(2 * hBack, Math.min(W, H) / 2 - R - stripW))
-  const glowRects = stripBoxes.map(b => pieceRects(b, { emitW, halfW: W / 2, halfH: H / 2, rim: R, band: bandW }))
+  const glowRects = stripBoxes.map(b => pieceRects(b.led, { emitW, halfW: W / 2, halfH: H / 2, rim: R, band: bandW }))
   const supportLinear = useMemo(() => new THREE.Color(supportColor), [supportColor])
   // Dos du panneau : couleur de la matière, plus le reflet de l'acrylique brillant (environ 4 %)
   const backAlbedo = Math.min(0.95, albedoOf(mat.color) + (mat.roughness < 0.5 ? 0.04 : 0))
@@ -212,16 +204,17 @@ export default function LitPanel({
   const glowMargin = GLOW_MARGIN + 2 * supportOffset
 
   // Rendu physique : une source par couleur suivie le long du ruban (un dégradé reste un dégradé),
-  // coupée aux coins
+  // coupée aux coins, où la ligne des LED tourne en L comme sur le ruban dessiné
   const ptPieces = useMemo(() => {
     const list = []
     for (let k = 0; k < SAMPLES; k++) {
       for (const piece of loopPieces(loop, (k * laid) / SAMPLES, ((k + 1) * laid) / SAMPLES)) {
-        const horizontal = Math.abs(piece.to[0] - piece.from[0]) > Math.abs(piece.to[1] - piece.from[1])
+        const band = stripBand(loop, piece, laid, emitW / 2)
+        if (band.length < 1e-5) continue
         list.push({
-          center: [(piece.from[0] + piece.to[0]) / 2, (piece.from[1] + piece.to[1]) / 2],
-          width: horizontal ? piece.length : emitW,
-          height: horizontal ? emitW : piece.length,
+          center: band.center,
+          width: band.horizontal ? band.length : emitW,
+          height: band.horizontal ? emitW : band.length,
           sample: k,
         })
       }
@@ -344,15 +337,19 @@ export default function LitPanel({
 
       {/* Ruban collé au fond du creux, contre le bord : support blanc, face lumineuse vers le mur */}
       {stripBoxes.map(b => (
-        <group key={b.side} position={[b.center[0], b.center[1], 0]} rotation={[0, 0, b.angle]}>
-          <mesh position={[0, 0, faceBack - stripH / 2 - 0.0002]}>
-            <boxGeometry args={[b.length, stripW, stripH]} />
-            <meshStandardMaterial color="#ecebe6" roughness={0.55} />
-          </mesh>
-          <mesh position={[0, 0, zLed - 0.0004]}>
-            <boxGeometry args={[b.length, stripW * 0.62, 0.0006]} />
-            <meshBasicMaterial ref={el => { ledMats.current[b.side] = el }} toneMapped={false} />
-          </mesh>
+        <group key={b.side}>
+          {b.support.length > 0 && (
+            <mesh position={[b.support.center[0], b.support.center[1], faceBack - stripH / 2 - 0.0002]} rotation={[0, 0, b.support.angle]}>
+              <boxGeometry args={[b.support.length, stripW, stripH]} />
+              <meshStandardMaterial color="#ecebe6" roughness={0.55} />
+            </mesh>
+          )}
+          {b.led.length > 0 && (
+            <mesh position={[b.led.center[0], b.led.center[1], zLed - 0.0004]} rotation={[0, 0, b.led.angle]}>
+              <boxGeometry args={[b.led.length, emitW, 0.0006]} />
+              <meshBasicMaterial ref={el => { ledMats.current[b.side] = el }} toneMapped={false} />
+            </mesh>
+          )}
         </group>
       ))}
 

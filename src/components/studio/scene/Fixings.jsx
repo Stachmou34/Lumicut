@@ -95,8 +95,10 @@ function HiddenMount({ x, y, fixing, gap, hollow, explode, capsHidden }) {
   )
 }
 
-// Suspension : serre-câble au dos de la façade, dans le creux ; écrou de blocage en façade
-function CableGrip({ x, y, fixing, gap, thickness, hollow }) {
+// Suspension : serre-câble au dos de la façade, dans le creux ; écrou de blocage en façade.
+// Ils partent avec le panneau quand il est décroché pour montrer son dos (capsHidden)
+function CableGrip({ x, y, fixing, gap, thickness, hollow, capsHidden }) {
+  if (capsHidden) return null
   return (
     <group position={[x, y, 0]}>
       <Rod radius={0.004} length={0.014} z={gap + hollow - 0.007} segments={16}><Finish fixing={fixing} /></Rod>
@@ -107,7 +109,7 @@ function CableGrip({ x, y, fixing, gap, thickness, hollow }) {
 
 // Toutes les fixations du panneau, aux points calculés par lib/fixings.js.
 // thickness : épaisseur totale du U ; hollow : profondeur du creux, que traversent entretoises et câbles ;
-// capsHidden : panneau décollé du mur (dos du panneau) — capuchons et platines partent avec lui
+// capsHidden : panneau décollé de son support (dos du panneau) — capuchons, platines et serre-câbles partent avec lui
 export default function Fixings({ widthCm, heightCm, mountingId, gap, thickness, hollow = 0, explode, capsHidden = false }) {
   const fixing = getFixing(mountingId)
   const points = useMemo(() => computeFixingPoints(widthCm, heightCm), [widthCm, heightCm])

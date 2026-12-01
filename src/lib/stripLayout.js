@@ -75,3 +75,27 @@ export function stripSamples(loop, laid, count) {
     return { x, y, f }
   })
 }
+
+// Morceau droit du ruban vu comme une bande (support du ruban, ou ligne des LED) : dans un coin, le
+// morceau qui arrive se prolonge d'une demi-largeur, jusqu'au bord extérieur de la bande suivante,
+// et celui qui repart commence une demi-largeur plus loin. La bande tourne en L, sans se croiser ni
+// dépasser aux angles. half : demi-largeur de la bande ; laid : longueur posée (pas de coude au bout).
+// Renvoie { center, length, angle, horizontal } dans le repère du tour.
+export function stripBand(loop, piece, laid, half) {
+  const seg = loop.segments[piece.side]
+  const eps = 1e-9
+  const end = piece.start + piece.length
+  const startsAtCorner = piece.side > 0 && Math.abs(piece.start - seg.start) < eps
+  const endsAtCorner = piece.side < loop.segments.length - 1 && Math.abs(end - (seg.start + seg.length)) < eps && end < laid - eps
+  const before = startsAtCorner ? -half : 0
+  const after = endsAtCorner ? half : 0
+  const dx = (piece.to[0] - piece.from[0]) / piece.length
+  const dy = (piece.to[1] - piece.from[1]) / piece.length
+  const shift = (after - before) / 2
+  return {
+    center: [(piece.from[0] + piece.to[0]) / 2 + dx * shift, (piece.from[1] + piece.to[1]) / 2 + dy * shift],
+    length: Math.max(0, piece.length + before + after),
+    angle: Math.atan2(dy, dx),
+    horizontal: Math.abs(dx) > Math.abs(dy),
+  }
+}

@@ -93,7 +93,7 @@ function localShot(id, { W, H, gap, thickness, d, design, exploded, ceiling, fix
     return { cam: [W * 0.55 + 0.2, H * 0.15 + (ceiling ? 0.3 : 0), d * 0.95], target: [0, 0, gap] }
   }
   if (id === 'back') {
-    // Panneau retourné à BACK_OFFSET du mur : vu de trois quarts, un peu au-dessus, pour lire le U
+    // Panneau retourné à BACK_OFFSET de son support : vu de trois quarts, pour lire le U (au plafond, par-dessous)
     const tz = gap + thickness / 2 + BACK_OFFSET
     return { cam: [W * 0.45 + 0.16, H * 0.4 + 0.1 + (ceiling ? 0.25 : 0), tz + d * 0.82], target: [0, -H * 0.05, tz] }
   }
@@ -146,6 +146,27 @@ function CameraRig({ request, placement, mount, room, panelW, panelH, gap, thick
     const ceiling = placement !== 'wall'
     let id = request.id
     if (id === 'text' && !(design.showText && design.textContent)) id = 'face'
+
+    // Lumière au plafond ou suspendu : vue de trois quarts par-dessous, depuis la pièce, grand côté à
+    // l'horizontale, avec la lumière du ruban sur le plafond autour du panneau
+    if (id === 'halo' && ceiling) {
+      const dy = Math.min(d * 0.7, cy - 0.5)
+      const dz = Math.sqrt(Math.max(d * d - dy * dy, 0)) + 0.2
+      const [px, py, pz] = clampToRoom([cx + panelW * 0.35 + 0.15, cy - dy, Math.min(cz + dz, maxZ)], room.ceiling)
+      c.setLookAt(px, py, pz, cx, cy, cz, true)
+      return
+    }
+
+    // Dos du panneau au plafond ou suspendu : le panneau retourné est descendu de BACK_OFFSET ; on le regarde
+    // par-dessous, depuis la pièce, grand côté à l'horizontale (comme la vue « Dessous »)
+    if (id === 'back' && ceiling) {
+      const ty = mount.position[1] - (gap + thickness / 2 + BACK_OFFSET)
+      const dy = Math.min(d * 0.75, ty - 0.5)
+      const dz = Math.sqrt(Math.max(d * d - dy * dy, 0)) + 0.1
+      const [px, py, pz] = clampToRoom([cx + panelW * 0.2, ty - dy, Math.min(cz + dz, maxZ)], room.ceiling)
+      c.setLookAt(px, py, pz, cx, ty, cz, true)
+      return
+    }
 
     // Plans de travail : calculés dans le repère du panneau, valables pour toutes les poses
     const points = computeFixingPoints(design.width, design.height)
@@ -235,9 +256,10 @@ function Lighting({ isNight }) {
   )
 }
 
-// Dos du panneau : il se décolle du mur, pivote d'un demi-tour autour de son axe vertical et s'arrête
-// à BACK_OFFSET du mur, creux en U tourné vers la pièce (ruban, encoche). value : 0 (au mur) → 1 (retourné).
-// reach : écart ajouté pendant la rotation pour que les bords ne passent jamais dans le mur.
+// Dos du panneau : il se décolle de son support (mur, plafond, ou position au bout des câbles), pivote d'un
+// demi-tour autour de son axe vertical (dans son propre repère) et s'arrête à BACK_OFFSET du support, creux
+// en U tourné vers la pièce (ruban, encoche). value : 0 (en place) → 1 (retourné).
+// reach : écart ajouté pendant la rotation pour que les bords ne passent jamais dans le support.
 const BACK_OFFSET = 0.16
 function FlipToBack({ value, pivot, reach, children }) {
   const outer = useRef()
@@ -323,7 +345,8 @@ function PanelAssembly({ s, design, mount, room, placement, gap, thickness, holl
           />
         )}
       </group>
-      {placement === 'pendant' && (
+      {/* Câbles de suspension : masqués pendant que le panneau est décroché pour montrer son dos */}
+      {placement === 'pendant' && !away && (
         <SuspensionCables
           anchor={room.ceilingAnchor}
           panelBackY={mount.position[1] - gap - hollow}
@@ -363,11 +386,17 @@ export default function Studio3D({ focus, focusTick = 0 }) {
   const thickness = profile.depthMm / 1000
   const hollow = profile.hollowMm / 1000
   const mount = computeMount(room, placement, gap)
-  // Dos du panneau (étape Éclairage, panneau au mur) : le panneau se retourne pour montrer le creux en U,
-  // le ruban collé contre le bord et l'encoche du câble
+  // Dos du panneau (étape Éclairage, au mur, au plafond ou suspendu) : le panneau se décolle de son support
+  // et se retourne pour montrer le creux en U, le ruban collé contre le bord et l'encoche du câble
   const [backView, setBackView] = useState(false)
   const backPlayed = useRef(false)
-  const canShowBack = focus === 'led' && placement === 'wall' && !s.exploded
+  const canShowBack = focus === 'led' && !(s.exploded && placement !== 'pendant')
+  // Libellé du retour : vers le mur, le plafond, ou au bout des câbles
+  const backHome = placement === 'wall'
+    ? { short: 'Au mur', long: 'Remettre au mur', aria: 'Remettre le panneau au mur' }
+    : placement === 'ceiling'
+      ? { short: 'Au plafond', long: 'Remettre au plafond', aria: 'Remettre le panneau au plafond' }
+      : { short: 'En place', long: 'Remettre en place', aria: 'Raccrocher le panneau à ses câbles' }
   // Éclairage atelier : sur le plan fixation et sur le dos du panneau, la nuit, on éclaire comme en
   // journée pour que la quincaillerie et le U restent lisibles au lieu de disparaître dans le noir
   const workshop = isNight && (request.id === 'fixing' || request.id === 'back')
@@ -407,7 +436,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
   }, [s.exploded])
 
   // Première ouverture de l'étape Éclairage : le panneau se retourne (dos, ruban qui s'allume),
-  // puis revient au mur, où le halo apparaît. Ensuite, le bouton « Voir le dos » le refait.
+  // puis revient à sa place (mur, plafond ou câbles), où le halo apparaît. Ensuite, le bouton « Voir le dos » le refait.
   useEffect(() => {
     if (!canShowBack) {
       setBackView(false)
@@ -536,11 +565,11 @@ export default function Studio3D({ focus, focusTick = 0 }) {
           <button
             onClick={() => setBackView(v => !v)}
             aria-pressed={backView}
-            aria-label={backView ? 'Remettre le panneau au mur' : 'Voir le dos du panneau'}
+            aria-label={backView ? backHome.aria : 'Voir le dos du panneau'}
             className={`px-3 py-1.5 rounded-full text-xs font-medium border backdrop-blur transition-colors ${backView ? 'bg-amber-400 text-black border-amber-400' : 'bg-slate-900/70 border-slate-700 text-slate-200 hover:text-white'}`}
           >
             {backView
-              ? <>↩ <span className="sm:hidden">Au mur</span><span className="hidden sm:inline">Remettre au mur</span></>
+              ? <>↩ <span className="sm:hidden">{backHome.short}</span><span className="hidden sm:inline">{backHome.long}</span></>
               : <>🔄 <span className="sm:hidden">Dos</span><span className="hidden sm:inline">Voir le dos</span></>}
           </button>
         )}
