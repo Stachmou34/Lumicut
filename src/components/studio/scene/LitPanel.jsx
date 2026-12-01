@@ -280,24 +280,31 @@ export default function LitPanel({
   )
   const bounce = useBounceField(bounceRequest, bounceKey, onLightStats)
 
-  // Rendu physique : une source par couleur suivie le long du ruban (un dégradé reste un dégradé),
-  // coupée aux coins, où la ligne des LED tourne en L comme sur le ruban dessiné
+  // Rendu physique : la ligne des LED, coupée aux coins où elle tourne en L comme sur le ruban dessiné.
+  // Une couleur : une source par morceau droit. Dégradé : une source par couleur suivie le long du ruban
+  // (un dégradé reste un dégradé). Le traceur tire une source au hasard pour chaque rebond : moins il y en a,
+  // moins l'image est granuleuse (la lampe de la pièce, surtout, est tirée bien plus souvent).
   const ptPieces = useMemo(() => {
     const list = []
+    const add = (piece, sample) => {
+      const band = stripBand(loop, piece, laid, emitW / 2)
+      if (band.length < 1e-5) return
+      list.push({
+        center: band.center,
+        width: band.horizontal ? band.length : emitW,
+        height: band.horizontal ? emitW : band.length,
+        sample,
+      })
+    }
+    if (!ledGradient) {
+      for (const piece of loopPieces(loop, 0, laid)) add(piece, 0)
+      return list
+    }
     for (let k = 0; k < SAMPLES; k++) {
-      for (const piece of loopPieces(loop, (k * laid) / SAMPLES, ((k + 1) * laid) / SAMPLES)) {
-        const band = stripBand(loop, piece, laid, emitW / 2)
-        if (band.length < 1e-5) continue
-        list.push({
-          center: band.center,
-          width: band.horizontal ? band.length : emitW,
-          height: band.horizontal ? emitW : band.length,
-          sample: k,
-        })
-      }
+      for (const piece of loopPieces(loop, (k * laid) / SAMPLES, ((k + 1) * laid) / SAMPLES)) add(piece, k)
     }
     return list
-  }, [loop, laid, emitW])
+  }, [loop, laid, emitW, ledGradient])
 
   const lights = useRef([])
   const ledMats = useRef([])

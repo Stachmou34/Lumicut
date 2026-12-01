@@ -6,7 +6,8 @@ import { PathTracerPass } from './pathTracerPass'
 // la scène est recalculée rayon par rayon. La lumière du ruban part de sa vraie place dans le creux du U,
 // les bords du U en arrêtent une partie, elle rebondit sur le mur et dans la pièce, passe par le motif,
 // et les ombres sont douces. Pendant un mouvement ou un changement, le rendu temps réel reste affiché ;
-// l'image physique apparaît en fondu dès qu'elle est assez nette, puis s'affine.
+// l'image physique, débruitée (PathTracerPass), apparaît en fondu à mesure qu'elle s'affine : jamais
+// d'image granuleuse affichée en plein.
 // Elle est posée dans la chaîne d'effets de la vue (PathTracerPass), avant le bloom et la compression des
 // hautes lumières : même traitement d'image que le rendu temps réel, qui sert aussi de guide au débruitage.
 //
@@ -17,17 +18,20 @@ import { PathTracerPass } from './pathTracerPass'
 
 // Échantillons par pixel visés : au-delà, l'image ne bouge plus à l'œil et le calcul s'arrête
 export const MAX_SAMPLES = 320
-// Échantillons avant d'afficher l'image physique (moins de grain), et durée de son fondu (ms)
-const MIN_SAMPLES = 12
+// Échantillons avant d'afficher l'image physique, puis avant de l'afficher en plein (fondu entre les deux),
+// et durée minimale du fondu (ms)
+const MIN_SAMPLES = 16
+const FULL_SAMPLES = 48
 const FADE_MS = 700
 // Pause après un changement de la scène avant de relancer le calcul (laisse finir les fondus)
 const SETTLE_MS = 1300
 // Pause après un mouvement de caméra avant de reprendre le calcul (pas de calcul perdu pendant le geste)
 const MOVE_PAUSE_MS = 250
 // Luminance maximale d'un échantillon : les rares chemins qui tombent sur le ruban après plusieurs
-// rebonds donneraient des points isolés très lumineux (« lucioles ») ; au-delà de ce niveau (déjà
-// blanc à l'écran), l'échantillon est ramené. Ce qui est vu directement ou éclairé normalement n'y touche pas.
-const SAMPLE_CLAMP = 8
+// rebonds donneraient des points isolés très lumineux (« lucioles ») ; au-delà de ce niveau, l'échantillon
+// est ramené. Assez haut pour ne pas rogner la lumière indirecte (à 8, le mur et le centre du motif perdaient
+// environ 30 % de leur lumière, le soir) ; les lucioles restantes sont fondues par le débruitage.
+const SAMPLE_CLAMP = 64
 
 // Écrêtage par échantillon, ajouté au calcul du traceur juste avant l'accumulation de l'échantillon
 function clampSamples(material) {
@@ -146,8 +150,8 @@ export default function PhysicalRender({ composer, version, paused = false, onPr
       // Textures des matières à la définition du masque de découpe (2048 px) : les découpes fines du motif
       // laissent passer autant de lumière que dans le rendu temps réel
       t.textureSize.set(2048, 2048)
-      // Cinq rebonds : la lumière fait l'aller-retour mur ↔ dos du panneau et éclaire la pièce
-      t.bounces = 5
+      // Huit rebonds : la lumière fait plusieurs allers-retours mur ↔ dos du panneau (dos blanc) et éclaire la pièce
+      t.bounces = 8
       // Reflets flous après le premier rebond : beaucoup moins de lucioles, aspect inchangé
       t.filterGlossyFactor = 1
       clampSamples(t._pathTracer?.material)
@@ -232,7 +236,8 @@ export default function PhysicalRender({ composer, version, paused = false, onPr
     const samples = Math.min(MAX_SAMPLES, Math.floor(t.samples))
     if (samples >= MIN_SAMPLES && still) {
       if (shownAt.current === null) shownAt.current = now
-      pass.opacity = Math.min(1, (now - shownAt.current) / FADE_MS)
+      const settled = (samples - MIN_SAMPLES) / (FULL_SAMPLES - MIN_SAMPLES)
+      pass.opacity = Math.min(1, (now - shownAt.current) / FADE_MS, settled)
     } else {
       // Calcul reparti de zéro (caméra, taille de la vue) : nouveau fondu quand l'image sera prête
       shownAt.current = null
