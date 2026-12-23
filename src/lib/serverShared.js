@@ -3,4 +3,5 @@
 export {
   quoteOrder, workshopItem, motifDrawing, panelFromDesign, OrderError, COUNTRIES, MAX_ITEMS, MAX_QUANTITY, VAT_RATE,
 } from './orderPricing'
+export { isPersonalised, WITHDRAWAL_DAYS } from './withdrawal'
 export { ADVISOR_SYSTEM } from './advisorPrompt'

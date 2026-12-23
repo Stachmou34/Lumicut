@@ -7,6 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2?target=deno
 import { Resend } from 'npm:resend@3'
 import { callerRole } from '../_shared/http.js'
 import { escapeHtml } from '../_shared/escapeHtml.js'
+import { isPersonalised, WITHDRAWAL_DAYS } from '../_shared/lumicut.js'
 
 const resend   = new Resend(Deno.env.get('RESEND_API_KEY') ?? '')
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -152,6 +153,8 @@ function buildEmail(type: string, order: any, extraData: any): { subject: string
             ['🏠', 'Livraison estimée', deliveryDate],
           ])}
 
+          ${rightsNotice(order)}
+
           <div style="text-align:center;margin:28px 0;">
             <a href="https://lumicut.fr" style="background:#fbbf24;color:#000;font-weight:700;font-size:15px;padding:14px 32px;border-radius:9999px;text-decoration:none;display:inline-block;">
               Suivre ma commande →
@@ -230,6 +233,24 @@ function buildEmail(type: string, order: any, extraData: any): { subject: string
     default:
       return { subject: 'LumiCut', html: layout('Message LumiCut', '<p>Bonjour !</p>') }
   }
+}
+
+// Droits du client, rappelés dans la confirmation : rétractation panneau par panneau, garanties légales
+function rightsNotice(order: any): string {
+  const items = Array.isArray(order.items) ? order.items : []
+  const lines = items.map((item: any) => {
+    const name = escapeHtml(`${item.motifName ?? 'Panneau'} ${item.width}×${item.height} cm`)
+    return `<li>${name} : ${isPersonalised(item.design)
+      ? 'panneau personnalisé, pas de droit de rétractation (article L221-28, 3° du Code de la consommation)'
+      : `rétractation possible pendant ${WITHDRAWAL_DAYS} jours après la réception`}</li>`
+  }).join('')
+  return `
+    <div style="font-size:13px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:16px;margin-top:24px;">
+      <p style="font-weight:700;color:#0f172a;margin:0 0 8px;">Vos droits</p>
+      ${lines ? `<ul style="margin:0 0 8px;padding-left:18px;">${lines}</ul>` : ''}
+      <p style="margin:0 0 8px;">Pour vous rétracter, écrivez à contact@lumicut.fr avant la fin du délai, ou utilisez <a href="https://lumicut.fr/retractation">lumicut.fr/retractation</a>. Vous renvoyez le panneau à vos frais dans les 14 jours ; le prix et la livraison standard vous sont remboursés.</p>
+      <p style="margin:0;">Tous les panneaux sont couverts par la garantie légale de conformité (2 ans après la livraison) et par la garantie des vices cachés. Conditions complètes : <a href="https://lumicut.fr/cgv">lumicut.fr/cgv</a>.</p>
+    </div>`
 }
 
 function timeline(steps: [string, string, string][]): string {

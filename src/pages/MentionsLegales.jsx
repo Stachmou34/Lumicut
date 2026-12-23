@@ -1,72 +1,55 @@
-import Header from '../components/shared/Header'
-import Footer from '../components/shared/Footer'
-
-function Section({ title, children }) {
-  return (
-    <section className="mb-8">
-      <h2 className="text-lg font-bold text-white mb-3">{title}</h2>
-      <div className="text-slate-400 text-sm leading-relaxed space-y-2">{children}</div>
-    </section>
-  )
-}
+import { Link } from 'react-router-dom'
+import LegalPage, { Section, Strong, Info, ContactLink } from '../components/shared/LegalPage'
+import { COMPANY } from '../lib/company'
 
 export default function MentionsLegales() {
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <Header />
-      <div className="max-w-3xl mx-auto px-6 pt-28 pb-20">
-        <h1 className="text-3xl font-bold mb-2">Mentions légales</h1>
-        <p className="text-slate-500 text-sm mb-10">Conformément à la loi n° 2004-575 du 21 juin 2004</p>
+    <LegalPage title="Mentions légales" subtitle="Loi n° 2004-575 du 21 juin 2004 pour la confiance dans l’économie numérique">
+      <Section title="Éditeur du site">
+        <p>Le site {COMPANY.site} est édité, sous la marque {COMPANY.brand}, par :</p>
+        <p><Strong>Nom :</Strong> <Info name="owner" /></p>
+        <p><Strong>Forme juridique :</Strong> <Info name="legalForm" /></p>
+        <p><Strong>Siège :</Strong> <Info name="address" /></p>
+        <p><Strong>Téléphone :</Strong> <Info name="phone" /></p>
+        <p><Strong>Email :</Strong> <ContactLink /></p>
+        <p><Strong>SIRET :</Strong> <Info name="siret" /></p>
+        <p><Strong>Immatriculation :</Strong> <Info name="register" /></p>
+        <p><Strong>TVA intracommunautaire :</Strong> <Info name="vatNumber" /></p>
+        <p><Strong>Identifiant unique REP (emballages, équipements électriques) :</Strong> <Info name="repId" /></p>
+      </Section>
 
-        <Section title="Éditeur du site">
-          <p><strong className="text-slate-200">Raison sociale :</strong> LumiCut</p>
-          <p><strong className="text-slate-200">Forme juridique :</strong> Entreprise individuelle</p>
-          <p><strong className="text-slate-200">Siège social :</strong> France</p>
-          <p><strong className="text-slate-200">Email :</strong> contact@lumicut.fr</p>
-        </Section>
+      <Section title="Directeur de la publication">
+        <p><Info name="director" /></p>
+      </Section>
 
-        <Section title="Directeur de la publication">
-          <p>Le directeur de la publication est le gérant de LumiCut.</p>
-        </Section>
+      <Section title="Hébergement">
+        <p><Strong>Site :</Strong> Netlify, Inc., 101 2nd Street, San Francisco, CA 94105, États-Unis — netlify.com</p>
+        <p><Strong>Base de données des commandes :</Strong> Supabase — supabase.com</p>
+      </Section>
 
-        <Section title="Hébergement">
-          <p><strong className="text-slate-200">Hébergeur :</strong> Vercel Inc.</p>
-          <p>340 Pine Street, Suite 800, San Francisco, CA 94104, USA</p>
-          <p><strong className="text-slate-200">Base de données :</strong> Supabase Inc.</p>
-        </Section>
+      <Section title="Propriété intellectuelle">
+        <p>
+          Les textes, visuels et logos du site sont protégés par le droit d’auteur et ne peuvent pas être reproduits
+          sans autorisation écrite.
+        </p>
+        <p>
+          Certains motifs viennent d’auteurs tiers, sous licence libre ou dans le domaine public : ils sont cités dans
+          les <Link to="/credits" className="text-amber-400 hover:text-amber-300">crédits des motifs</Link>.
+        </p>
+      </Section>
 
-        <Section title="Propriété intellectuelle">
-          <p>
-            Le site lumicut.fr et l'ensemble de son contenu (textes, images, visuels, logotypes)
-            sont la propriété exclusive de LumiCut, protégés par les lois françaises et
-            internationales relatives à la propriété intellectuelle.
-          </p>
-          <p>
-            Toute reproduction, représentation, modification ou exploitation, totale ou partielle,
-            sans autorisation préalable écrite est interdite.
-          </p>
-        </Section>
+      <Section title="Médiation de la consommation">
+        <p>
+          <Info name="mediatorName" />, <Info name="mediatorAddress" />, <Info name="mediatorSite" />. Les conditions
+          de saisine sont dans les <Link to="/cgv" className="text-amber-400 hover:text-amber-300">CGV</Link>.
+        </p>
+      </Section>
 
-        <Section title="Responsabilité">
-          <p>
-            LumiCut s'efforce d'assurer l'exactitude et la mise à jour des informations diffusées
-            sur ce site. LumiCut se réserve le droit de modifier le contenu à tout moment et sans
-            préavis.
-          </p>
-        </Section>
-
-        <Section title="Cookies">
-          <p>
-            Ce site utilise des cookies techniques nécessaires à son fonctionnement et des cookies
-            analytiques (avec consentement). Consultez notre{' '}
-            <a href="/politique-confidentialite" className="text-amber-400 hover:text-amber-300">
-              politique de confidentialité
-            </a>
-            .
-          </p>
-        </Section>
-      </div>
-      <Footer />
-    </div>
+      <Section title="Données personnelles">
+        <p>
+          Voir la <Link to="/politique-confidentialite" className="text-amber-400 hover:text-amber-300">politique de confidentialité</Link>.
+        </p>
+      </Section>
+    </LegalPage>
   )
 }

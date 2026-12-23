@@ -5,6 +5,7 @@ import {
 } from 'recharts'
 import { useAdminStore, MATERIAL_LABELS, MOTIF_LABELS } from '../../store/adminStore'
 import { dashboardKpis, revenuePerDay, isPaidOrder, orderSize, CUSTOM_SIZE } from '../../lib/adminStats'
+import { missingCompanyInfo } from '../../lib/company'
 import KPICard from '../../components/admin/KPICard'
 
 // Couleurs pour les graphiques
@@ -83,6 +84,11 @@ export default function Dashboard() {
       </p>
 
       {/* Alertes */}
+      {missingCompanyInfo().length > 0 && (
+        <div className="mb-4 bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl px-4 py-3 text-sm">
+          ⚠ Textes légaux à compléter avant de vendre : {missingCompanyInfo().join(', ')}.
+        </div>
+      )}
       {pendingOldCount > 3 && (
         <div className="mb-4 bg-orange-500/10 border border-orange-500/30 text-orange-300 rounded-xl px-4 py-3 text-sm">
           ⚠ {pendingOldCount} commandes payées en attente de production depuis plus de 2 jours

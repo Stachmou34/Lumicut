@@ -143,3 +143,17 @@ test('motif « En ligne » : refusé si son dessin n’a pas été gardé', asyn
   await assert.rejects(run({}), /En ligne/)
   await run({ onlineMotif: 'mdi:deer' })
 })
+
+test('rétractation : possible pour un panneau du catalogue, exclue seulement s’il est personnalisé', async () => {
+  const { isPersonalised, panelFromDesign } = await import('../supabase/functions/_shared/lumicut.js')
+  const catalogue = { motifId: 'arbre-de-vie', sizePreset: 'M', material: 'acrylic-black' }
+  const check = extra => isPersonalised(panelFromDesign({ ...catalogue, ...extra }))
+  for (const extra of [{}, { material: 'birch-plywood' }, { sizePreset: 'XL' }, { giftWrap: true, dimmer: true },
+    { showText: false, textContent: 'Léa' }, { showText: true, textContent: '  ' }, { cutStyle: 'dots' }, { motifScale: 80 }]) {
+    assert.equal(check(extra), false, JSON.stringify(extra))
+  }
+  for (const extra of [{ sizePreset: 'custom', width: 70, height: 30 }, { showText: true, textContent: 'Léa' },
+    { engraving: 'Pour toi' }, { motifId: 'ai-generated', onlineMotif: 'mdi:deer' }, { motifId: 'generated' }]) {
+    assert.equal(check(extra), true, JSON.stringify(extra))
+  }
+})

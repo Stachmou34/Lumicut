@@ -338,7 +338,7 @@ create policy "admin : sa propre ligne" on admins for select to authenticated
 -- Tâches planifiées (facultatif : activer l'extension pg_cron dans Database → Extensions)
 -- ------------------------------------------------------------
 
--- Purge des commandes jamais payées, chaque nuit à 3 h 17 :
+-- Purge des commandes jamais payées, chaque nuit à 3 h 17 (délai annoncé dans la politique de confidentialité) :
 -- select cron.schedule('purge-abandoned-orders', '17 3 * * *', $$ select public.purge_abandoned_orders(30) $$);
 
 -- Demandes d'avis J+10 (extensions pg_cron et pg_net). La clé de service reste dans la base :

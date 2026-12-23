@@ -14,8 +14,9 @@ import { useCartStore } from '../store/cartStore'
 import { shippingLabel } from '../lib/shippingCalc'
 import { quoteOrder } from '../lib/orderPricing'
 import { materialLabel } from '../lib/materials'
+import { isPersonalised, WITHDRAWAL_DAYS } from '../lib/withdrawal'
 import { createOrder, orderItemsFromCart, rememberOrder, resetCheckoutId } from '../lib/createOrder'
-import { stripePromise } from '../lib/stripeClient'
+import { getStripe } from '../lib/stripeClient'
 import Header from '../components/shared/Header'
 
 // ─── Validation Zod ────────────────────────────────────────────────────────
@@ -189,6 +190,7 @@ function StepRecap({ customer, onBack, onNext }) {
   const clearCart = useCartStore(s => s.clearCart)
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState(null)
+  const [accepted, setAccepted] = useState(false) // conditions générales de vente
 
   const { quote, quoteError } = useMemo(() => {
     try {
@@ -267,6 +269,14 @@ function StepRecap({ customer, onBack, onNext }) {
                   {line ? `${line.panel.width}×${line.panel.height} cm` : `${item.config.width}×${item.config.height} cm`} ·{' '}
                   {materialLabel(item.config.material)}
                 </p>
+                {/* Information obligatoire avant de payer : rétractation possible ou non, panneau par panneau */}
+                {line && (
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {isPersonalised(line.panel)
+                      ? 'Panneau personnalisé : pas de droit de rétractation'
+                      : `Rétractation possible ${WITHDRAWAL_DAYS} jours après réception`}
+                  </p>
+                )}
               </div>
               <div className="text-right">
                 <p className="text-sm font-semibold text-white">
@@ -312,9 +322,23 @@ function StepRecap({ customer, onBack, onNext }) {
         <p className="text-red-400 text-sm text-center bg-red-400/10 rounded-lg p-3">{error}</p>
       )}
 
+      <label className="flex items-start gap-3 text-sm text-slate-300 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={accepted}
+          onChange={e => setAccepted(e.target.checked)}
+          className="mt-0.5 w-4 h-4 accent-amber-400"
+        />
+        <span>
+          J’ai lu et j’accepte les{' '}
+          <a href="/cgv" target="_blank" rel="noreferrer" className="text-amber-400 hover:text-amber-300 underline">conditions générales de vente</a>,
+          dont le droit de rétractation et son exception pour les panneaux personnalisés.
+        </span>
+      </label>
+
       <button
         onClick={handleConfirm}
-        disabled={loading || !quote}
+        disabled={loading || !quote || !accepted}
         className="w-full py-3.5 bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-black font-bold rounded-xl transition-colors"
       >
         {loading ? 'Création de la commande…' : 'Procéder au paiement →'}
@@ -377,7 +401,7 @@ function PaymentForm({ order, email }) {
             Paiement en cours…
           </>
         ) : (
-          `🔒 Payer ${order.total.toFixed(2)} €`
+          `🔒 Commander et payer ${order.total.toFixed(2)} €`
         )}
       </button>
 
@@ -423,7 +447,7 @@ function StepPayment({ order, email, onBack }) {
         </p>
       </div>
 
-      <Elements key={order.clientSecret} stripe={stripePromise} options={stripeOptions}>
+      <Elements key={order.clientSecret} stripe={getStripe()} options={stripeOptions}>
         <PaymentForm order={order} email={email} />
       </Elements>
 

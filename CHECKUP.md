@@ -229,7 +229,7 @@ Légende : 🔁 déjà dans `docs/AUDIT.md`, toujours ouvert · 🆕 trouvé pen
 - ~~« 4.9/5 clients satisfaits » sans aucun avis collecté.~~ Retiré.
 - ~~« Satisfait ou remboursé » et « Retour 30 jours ».~~ Retirés de l'accueil et du pied de page.
 
-**31. 🔁 Mentions légales, CGV et confidentialité incomplètes**
+**31. 🔁 Mentions légales, CGV et confidentialité incomplètes** (textes réécrits le 23/12 ; restent les informations du vendeur dans `src/lib/company.js`, la fonction de rétractation en ligne et une relecture par un professionnel)
 - Mentions légales : responsable, adresse, SIRET, TVA.
 - CGV : garantie légale de conformité de 2 ans, médiateur de la consommation.
 - Confidentialité : sous-traitants manquants (Anthropic, Resend, Iconify, Google Fonts, hébergeur), et polices chargées depuis les serveurs de Google.
@@ -249,10 +249,10 @@ Légende : 🔁 déjà dans `docs/AUDIT.md`, toujours ouvert · 🆕 trouvé pen
 - ~~Pas de page 404 : une adresse inconnue donne une page blanche.~~ Corrigé le 23/12.
 
 **35. 🔁 Poids du site**
-- Stripe.js est chargé sur toutes les pages, accueil et admin compris (performance et RGPD).
+- ~~Stripe.js est chargé sur toutes les pages, accueil et admin compris (performance et RGPD).~~ Corrigé le 23/12 : seulement au paiement et à la confirmation.
 - Le code principal pèse 2,2 Mo (636 Ko compressé) : three.js (configurateur de boîtes), recharts (admin) et Stripe sont chargés pour tout le monde.
   - Mise à jour du 24/11 : configurateur de boîtes supprimé, three.js n'est plus chargé qu'avec la vue 3D ; code principal à 1,26 Mo (≈ 390 Ko compressé). Restent recharts et Stripe.
-- À faire : découper le code par page et ne charger Stripe que sur `/checkout`.
+- À faire : découper le code par page.
 
 **36. ✅ Pied de page** : ~~« © 2025 »~~ année du jour (corrigé le 23/11).
 

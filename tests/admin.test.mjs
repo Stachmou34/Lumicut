@@ -231,4 +231,12 @@ test('email d’expédition : suivi de la commande, un seul envoi, renvoi réser
   order.tracking = null
   await call('jeton-admin', { resend: true })
   assert.ok(!sent[3].html.includes('undefined'))
+  // Confirmation : rétractation indiquée panneau par panneau
+  order.items = [
+    { motifName: 'Coq', width: 60, height: 30, design: { motifId: 'lib:coq', sizePreset: 'M' } },
+    { motifName: 'Coq', width: 70, height: 30, design: { motifId: 'lib:coq', sizePreset: 'custom' } },
+  ]
+  await call('jeton-admin', { type: 'confirmation', resend: true })
+  assert.match(sent[4].html, /Coq 60×30 cm : rétractation possible pendant 14 jours/)
+  assert.match(sent[4].html, /Coq 70×30 cm : panneau personnalisé, pas de droit/)
 })

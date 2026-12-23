@@ -161,7 +161,15 @@ npx supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_xxx
 
 En cas de souci : Supabase → **Edge Functions → (la fonction) → Logs**, et Stripe → Webhooks → l'endpoint → les tentatives.
 
-## 9. Passer en vrai paiement
+## 9. Compléter les textes légaux
+
+- Remplir `src/lib/company.js` (nom, forme juridique, adresse, téléphone, SIRET, médiateur…) : les cases
+  « à compléter » disparaissent des pages légales et l'alerte rouge du tableau de bord aussi.
+- Activer la purge des commandes jamais payées (fin de `supabase/schema.sql`) : la politique de confidentialité
+  annonce 30 jours.
+- Faire relire les CGV par un professionnel avant la première vente.
+
+## 10. Passer en vrai paiement
 
 Refaire les étapes 5, 6 (secret `STRIPE_SECRET_KEY`) et 7 avec les clés et le webhook du **mode live** de Stripe.
 
@@ -191,7 +199,7 @@ le conseiller IA indiquent que la boutique n'est « pas encore reliée à son se
   `npm run build:server` et redéployer `create-order` et `ai-advisor`. Le build du site refuse de partir tant
   que la copie serveur n'est pas à jour (`npm run build` le vérifie).
 - **Tests** : `npm test` (prix, commandes, webhook, conseiller).
-- **Tâches planifiées** (facultatif) : purge des commandes jamais payées après 30 jours et demandes d'avis,
+- **Tâches planifiées** (purge nécessaire, voir étape 9 ; avis facultatif) : purge des commandes jamais payées après 30 jours et demandes d'avis,
   voir la fin de `supabase/schema.sql`.
 
 ## Développer sans Supabase en ligne

@@ -10,7 +10,7 @@ const bundle = await build({
     contents: "export * from './src/lib/computePieces.js'; export * from './src/lib/cutFiles.js'; export * from './src/lib/cutTrace.js'; export { computeFixingHoles } from './src/lib/fixings.js'",
     resolveDir: root,
   },
-  bundle: true, format: 'esm', platform: 'neutral', mainFields: ['module', 'main'], write: false, logLevel: 'silent',
+  bundle: true, external: ['@fontsource/*'], format: 'esm', platform: 'neutral', mainFields: ['module', 'main'], write: false, logLevel: 'silent',
 })
 const lib = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`)
 

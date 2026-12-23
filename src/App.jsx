@@ -7,12 +7,12 @@ import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
 import OrderConfirmation from './pages/OrderConfirmation'
 import CGV from './pages/CGV'
+import Retractation from './pages/Retractation'
 import MentionsLegales from './pages/MentionsLegales'
 import PolitiqueConfidentialite from './pages/PolitiqueConfidentialite'
 import Credits from './pages/Credits'
 import GuidePose from './pages/GuidePose'
 import NotFound from './pages/NotFound'
-import CookieBanner from './components/shared/CookieBanner'
 // Administration
 import AdminLayout from './components/admin/AdminLayout'
 import Dashboard from './pages/admin/Dashboard'
@@ -26,8 +26,6 @@ import EmailLogs from './pages/admin/EmailLogs'
 
 export default function App() {
   return (
-    <>
-    <CookieBanner />
     <Routes>
       {/* Boutique */}
       <Route path="/" element={<Landing />} />
@@ -37,6 +35,7 @@ export default function App() {
       <Route path="/checkout" element={<Checkout />} />
       <Route path="/order-confirmation" element={<OrderConfirmation />} />
       <Route path="/cgv" element={<CGV />} />
+      <Route path="/retractation" element={<Retractation />} />
       <Route path="/mentions-legales" element={<MentionsLegales />} />
       <Route path="/politique-confidentialite" element={<PolitiqueConfidentialite />} />
       <Route path="/credits" element={<Credits />} />
@@ -54,6 +53,5 @@ export default function App() {
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
-    </>
   )
 }

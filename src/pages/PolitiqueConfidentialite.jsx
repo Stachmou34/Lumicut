@@ -1,113 +1,105 @@
-import Header from '../components/shared/Header'
-import Footer from '../components/shared/Footer'
+import LegalPage, { Section, List, Strong, Info, ContactLink } from '../components/shared/LegalPage'
+import { COMPANY } from '../lib/company'
 
-function Section({ title, children }) {
-  return (
-    <section className="mb-8">
-      <h2 className="text-lg font-bold text-white mb-3">{title}</h2>
-      <div className="text-slate-400 text-sm leading-relaxed space-y-2">{children}</div>
-    </section>
-  )
-}
-
+// Cette page décrit ce que le site fait réellement : la mettre à jour dès qu'un service ou un traceur change
 export default function PolitiqueConfidentialite() {
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <Header />
-      <div className="max-w-3xl mx-auto px-6 pt-28 pb-20">
-        <h1 className="text-3xl font-bold mb-2">Politique de confidentialité</h1>
-        <p className="text-slate-500 text-sm mb-10">Dernière mise à jour : janvier 2025 — Conformité RGPD</p>
+    <LegalPage title="Politique de confidentialité" subtitle="Dernière mise à jour : 23 décembre 2026">
+      <Section title="1. Responsable du traitement">
+        <p>
+          <Info name="owner" />, <Info name="address" />, éditeur de {COMPANY.site}. Pour toute question sur vos
+          données : <ContactLink />.
+        </p>
+      </Section>
 
-        <Section title="1. Responsable du traitement">
-          <p>
-            LumiCut est responsable du traitement de vos données personnelles collectées via
-            le site lumicut.fr. Contact : contact@lumicut.fr
-          </p>
-        </Section>
+      <Section title="2. Données utilisées, et pourquoi">
+        <List>
+          <li>
+            <Strong>Commande</Strong> : nom, email, adresse, téléphone si vous le donnez, panneaux commandés (texte et
+            dessin compris) et montant. Elles servent à fabriquer, livrer, vous tenir informé et répondre à vos demandes.
+            Base légale : l’exécution du contrat.
+          </li>
+          <li>
+            <Strong>Factures et pièces comptables</Strong>. Base légale : une obligation légale.
+          </li>
+          <li>
+            <Strong>Paiement</Strong> : vos données de carte sont saisies chez Stripe. Nous ne les voyons pas et ne les
+            enregistrons pas.
+          </li>
+          <li>
+            <Strong>Demande d’avis</Strong> : un email après la livraison. Base légale : notre intérêt légitime à améliorer
+            nos produits. Vous pouvez vous y opposer à tout moment par email.
+          </li>
+          <li>
+            <Strong>Conseiller du studio</Strong> : les messages que vous lui écrivez, pour y répondre. Il s’agit d’une
+            intelligence artificielle. Nous n’enregistrons pas la conversation ; évitez d’y écrire des informations
+            personnelles. Base légale : notre intérêt légitime à vous aider dans votre choix.
+          </li>
+          <li>
+            <Strong>Protection contre les abus</Strong> : une empreinte de votre adresse IP, pour limiter le nombre de
+            demandes. L’adresse elle-même n’est pas enregistrée dans notre base. Base légale : notre intérêt légitime à
+            protéger le site.
+          </li>
+        </List>
+        <p>Vos données ne sont jamais vendues et ne servent pas à de la publicité.</p>
+      </Section>
 
-        <Section title="2. Données collectées">
-          <p>Nous collectons les données suivantes :</p>
-          <ul className="list-disc list-inside space-y-1 ml-2">
-            <li>Données d'identification (nom, prénom, email, téléphone)</li>
-            <li>Adresse de livraison</li>
-            <li>Données de commande et de paiement (traitées par Stripe)</li>
-            <li>Données de navigation (cookies techniques)</li>
-          </ul>
-          <p>
-            <strong className="text-slate-200">Important :</strong> LumiCut ne stocke jamais
-            vos données de carte bancaire. Le paiement est traité directement par Stripe
-            (certifié PCI-DSS).
-          </p>
-        </Section>
+      <Section title="3. Qui y a accès">
+        <p>Nous, et les prestataires suivants, chacun pour sa tâche :</p>
+        <List>
+          <li><Strong>Netlify</Strong> : hébergement du site (reçoit votre adresse IP) ;</li>
+          <li><Strong>Supabase</Strong> : base de données des commandes et fonctions du serveur ;</li>
+          <li><Strong>Stripe</Strong> : paiement et lutte contre la fraude ;</li>
+          <li><Strong>Resend</Strong> : envoi des emails de commande ;</li>
+          <li><Strong>Anthropic</Strong> : réponses du conseiller, si vous l’utilisez ;</li>
+          <li>
+            <Strong>Iconify</Strong> : recherche de motifs « En ligne », si vous l’utilisez (reçoit les mots recherchés et
+            votre adresse IP) ;
+          </li>
+          <li><Strong>Le transporteur</Strong> : nom, adresse, et coordonnées utiles à la livraison.</li>
+        </List>
+        <p>
+          Certains de ces prestataires peuvent traiter des données hors de l’Union européenne, notamment aux États-Unis.
+          Ces transferts doivent reposer sur une décision d’adéquation ou sur les clauses contractuelles types de la
+          Commission européenne. Vous pouvez nous demander des précisions.
+        </p>
+      </Section>
 
-        <Section title="3. Finalités du traitement">
-          <ul className="list-disc list-inside space-y-1 ml-2">
-            <li>Traitement et suivi de vos commandes</li>
-            <li>Communication relative à vos commandes</li>
-            <li>Amélioration de l'expérience utilisateur</li>
-            <li>Respect de nos obligations légales (comptabilité, fiscalité)</li>
-          </ul>
-        </Section>
+      <Section title="4. Combien de temps">
+        <List>
+          <li><Strong>Commandes et pièces comptables</Strong> : 10 ans, durée imposée pour la comptabilité.</li>
+          <li><Strong>Commandes jamais payées</Strong> : 30 jours.</li>
+          <li><Strong>Empreintes anti-abus</Strong> : quelques jours.</li>
+          <li><Strong>Échanges par email</Strong> : 3 ans après le dernier contact.</li>
+        </List>
+      </Section>
 
-        <Section title="4. Base légale">
-          <p>
-            Le traitement de vos données est fondé sur l'exécution du contrat (commandes) et
-            votre consentement (communications marketing, cookies analytiques).
-          </p>
-        </Section>
+      <Section title="5. Cookies et mémoire du navigateur">
+        <p>Le site n’utilise ni mesure d’audience, ni publicité. Il n’y a donc pas de bandeau à accepter.</p>
+        <List>
+          <li>
+            <Strong>Mémoire de votre navigateur</Strong> : panier, motifs favoris et designs sauvegardés, motifs en ligne
+            déjà vus, commande en cours. Ces données restent sur votre appareil ; vous pouvez les effacer dans les réglages
+            du navigateur.
+          </li>
+          <li>
+            <Strong>Cookies de Stripe</Strong> : seulement sur les pages de paiement et de confirmation, pour sécuriser le
+            paiement et détecter la fraude.
+          </li>
+        </List>
+      </Section>
 
-        <Section title="5. Destinataires des données">
-          <p>Vos données peuvent être transmises à :</p>
-          <ul className="list-disc list-inside space-y-1 ml-2">
-            <li><strong className="text-slate-200">Stripe</strong> — traitement des paiements</li>
-            <li><strong className="text-slate-200">Supabase</strong> — hébergement de la base de données</li>
-            <li><strong className="text-slate-200">Transporteurs</strong> — livraison de vos commandes</li>
-          </ul>
-          <p>Vos données ne sont jamais vendues à des tiers.</p>
-        </Section>
-
-        <Section title="6. Conservation des données">
-          <p>
-            Vos données sont conservées pendant 3 ans à compter de votre dernière commande, puis
-            supprimées ou anonymisées. Les données comptables sont conservées 10 ans conformément
-            à la loi.
-          </p>
-        </Section>
-
-        <Section title="7. Vos droits (RGPD)">
-          <p>Conformément au RGPD, vous disposez des droits suivants :</p>
-          <ul className="list-disc list-inside space-y-1 ml-2">
-            <li>Droit d'accès à vos données</li>
-            <li>Droit de rectification</li>
-            <li>Droit à l'effacement (« droit à l'oubli »)</li>
-            <li>Droit à la portabilité</li>
-            <li>Droit d'opposition au traitement</li>
-          </ul>
-          <p>
-            Pour exercer ces droits : contact@lumicut.fr. Vous pouvez également saisir la CNIL
-            (cnil.fr) en cas de litige.
-          </p>
-        </Section>
-
-        <Section title="8. Cookies">
-          <p>Nous utilisons les types de cookies suivants :</p>
-          <ul className="list-disc list-inside space-y-1 ml-2">
-            <li>
-              <strong className="text-slate-200">Cookies essentiels</strong> — nécessaires au
-              fonctionnement du site (panier, session). Pas de consentement requis.
-            </li>
-            <li>
-              <strong className="text-slate-200">Cookies analytiques</strong> — mesure d'audience
-              (avec votre consentement).
-            </li>
-          </ul>
-          <p>
-            Vous pouvez gérer vos préférences via le bandeau cookies ou les paramètres de votre
-            navigateur.
-          </p>
-        </Section>
-      </div>
-      <Footer />
-    </div>
+      <Section title="6. Vos droits">
+        <p>
+          Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation de leur
+          utilisation ou leur portabilité, vous opposer aux utilisations fondées sur notre intérêt légitime, et donner des
+          directives sur leur sort après votre décès. Écrivez à <ContactLink /> : nous répondons dans un délai d’un mois.
+        </p>
+        <p>
+          Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr). Les données que la loi nous oblige à garder,
+          comme les factures, ne peuvent pas être effacées avant la fin de leur durée.
+        </p>
+      </Section>
+    </LegalPage>
   )
 }

@@ -512,6 +512,14 @@ function workshopItem(line, motifName = null, motif = null) {
   };
 }
 
+// src/lib/withdrawal.js
+var WITHDRAWAL_DAYS = 14;
+var filled = (v) => typeof v === "string" && v.trim() !== "";
+function isPersonalised(design) {
+  if (!design) return false;
+  return design.sizePreset === "custom" || design.showText === true && (filled(design.textContent) || filled(design.textSecondary)) || filled(design.engraving) || design.motifId === "ai-generated" || design.motifId === "generated";
+}
+
 // src/lib/advisorPrompt.js
 var LIGHTING_OPTIONS = LIGHT_MODELS.map((m) => `${m.id} (${m.name}${m.hue ? `, +${lightingFor({ lightModel: m.id, width: 60, height: 30 }).price.toFixed(2).replace(".", ",")} \u20AC en format M` : ", incluse, blanc seulement"})`).join(", ");
 var ADVISOR_SYSTEM = `Tu es le conseiller LumiCut. Tu aides les clients \xE0 choisir le bon panneau d\xE9coratif r\xE9tro\xE9clair\xE9 pour leur int\xE9rieur. Tu poses des questions sur la pi\xE8ce, le style d\xE9co, l'occasion (cadeau, d\xE9co perso\u2026), et tu recommandes un format, un motif et une couleur LED pr\xE9cis. Sois chaleureux, concis, inspirant. Maximum 3-4 phrases par r\xE9ponse.
@@ -533,6 +541,8 @@ export {
   MAX_QUANTITY,
   OrderError,
   VAT_RATE,
+  WITHDRAWAL_DAYS,
+  isPersonalised,
   motifDrawing,
   panelFromDesign,
   quoteOrder,

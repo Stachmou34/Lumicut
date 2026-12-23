@@ -12,8 +12,16 @@
     "test": "node --test \"tests/*.test.mjs\""
   },
   "dependencies": {
+    "@fontsource/bebas-neue": "^5.3.1",
+    "@fontsource/dancing-script": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "@fontsource/raleway": "^5.3.1",
     "@fontsource/saira-stencil-one": "^5.3.0",
     "@fontsource/stardos-stencil": "^5.3.0",
+    "@fontsource/unifrakturmaguntia": "^5.3.1",
     "@hookform/resolvers": "^5.2.2",
     "@react-three/drei": "^9.109.2",
     "@react-three/fiber": "^8.17.6",

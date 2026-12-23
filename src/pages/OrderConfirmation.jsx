@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useCartStore } from '../store/cartStore'
-import { stripePromise } from '../lib/stripeClient'
+import { getStripe } from '../lib/stripeClient'
 import { lastOrder, resetCheckoutId } from '../lib/createOrder'
 
 // État réel du paiement, lu chez Stripe avec le secret transmis dans l'adresse de retour.
@@ -43,7 +43,7 @@ export default function OrderConfirmation() {
     let cancelled = false
     ;(async () => {
       try {
-        const stripe = await stripePromise
+        const stripe = await getStripe()
         if (!stripe) throw new Error('Stripe indisponible')
         const { paymentIntent, error } = await stripe.retrievePaymentIntent(secret)
         if (error || !paymentIntent) throw error ?? new Error('Paiement introuvable')
