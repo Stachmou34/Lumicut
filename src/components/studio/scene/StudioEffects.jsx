@@ -53,8 +53,8 @@ const StudioEffects = forwardRef(function StudioEffects({ night, adaptation = 1 
 
   return (
     <EffectComposer ref={ref} multisampling={4} enableNormalPass={false}>
-      <primitive object={bloom} dispose={null} />
-      <primitive object={toneMapping} dispose={null} />
+      <primitive object={bloom} />
+      <primitive object={toneMapping} />
     </EffectComposer>
   )
 })

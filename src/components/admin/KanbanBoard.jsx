@@ -1,35 +1,33 @@
 import { useState } from 'react'
 import JSZip from 'jszip'
 import { useAdminStore, KANBAN_COLUMNS, kanbanColumnOf } from '../../store/adminStore'
-import { motifSvgForProduction } from '../../lib/library/productionSvg'
+import { orderPanels, prepareCutFiles, cutFileName, downloadBlob, savedKerf } from '../../lib/workshop'
 import KanbanCard from './KanbanCard'
 import OrderDetailModal from './OrderDetailModal'
 
-// Télécharge un ZIP contenant tous les SVG des commandes "À produire"
-async function downloadAllDXF(orders) {
-  const toProduce = orders.filter(o => o.status === 'paid')
-  if (toProduce.length === 0) {
-    alert('Aucune commande à produire.')
-    return
-  }
-
+// Fichiers de découpe de toutes les commandes « À produire », dans un seul ZIP (DXF et SVG de chaque panneau).
+// Un panneau impossible à préparer ou à vérifier est listé dans A-VERIFIER.txt, jamais laissé de côté en silence.
+// Renvoie le nombre de lignes à vérifier.
+async function downloadCutFiles(orders, onProgress) {
+  const panels = orders.filter(o => o.status === 'paid').flatMap(orderPanels)
   const zip = new JSZip()
-  for (const order of toProduce) {
-    const motifId = order.config?.motif
-    const svgContent = (await motifSvgForProduction(order.config)) ?? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-      <text x="100" y="100" text-anchor="middle" fill="black">${motifId}</text>
-    </svg>`
-    // « lib:cerf-elaphe » → « lib-cerf-elaphe » : nom de fichier valide partout
-    zip.file(`${order.id}_${String(motifId).replace(/[^\w-]+/g, '-')}.svg`, svgContent)
+  const kerf = savedKerf()
+  const toCheck = []
+  for (const [i, panel] of panels.entries()) {
+    onProgress(`Panneau ${i + 1} sur ${panels.length}…`)
+    await new Promise(r => setTimeout(r, 30)) // laisse s'afficher l'avancement
+    try {
+      const files = await prepareCutFiles(panel, kerf)
+      zip.file(cutFileName(panel, files, 'dxf'), files.dxf)
+      zip.file(cutFileName(panel, files, 'svg'), files.svg)
+      for (const w of files.warnings) toCheck.push(`${panel.key} (${panel.name}) : ${w}`)
+    } catch (err) {
+      toCheck.push(`${panel.key} (${panel.name}) : PAS DE FICHIER, ${err.message}`)
+    }
   }
-
-  const blob = await zip.generateAsync({ type: 'blob' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `production_${new Date().toISOString().split('T')[0]}.zip`
-  a.click()
-  URL.revokeObjectURL(url)
+  if (toCheck.length) zip.file('A-VERIFIER.txt', toCheck.join('\r\n'))
+  downloadBlob(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), `decoupe_${new Date().toISOString().split('T')[0]}.zip`)
+  return toCheck.length
 }
 
 // Kanban en 4 colonnes avec drag & drop HTML5
@@ -39,6 +37,23 @@ export default function KanbanBoard() {
   const [draggingId, setDraggingId] = useState(null)
   const [overColumn, setOverColumn] = useState(null)
   const [selectedOrder, setSelectedOrder] = useState(null)
+  const [progress, setProgress] = useState(null) // avancement de la préparation des fichiers
+
+  const downloadAll = async () => {
+    if (!orders.some(o => o.status === 'paid')) {
+      alert('Aucune commande à produire.')
+      return
+    }
+    setProgress('Préparation…')
+    try {
+      const toCheck = await downloadCutFiles(orders, setProgress)
+      if (toCheck) alert(`${toCheck} point${toCheck > 1 ? 's' : ''} à vérifier avant de découper : voir A-VERIFIER.txt dans le ZIP.`)
+    } catch (err) {
+      alert(`Fichiers non préparés : ${err.message}`)
+    } finally {
+      setProgress(null)
+    }
+  }
 
   // Filtrer les commandes pertinentes pour la production
   const productionOrders = orders.filter(o =>
@@ -74,11 +89,12 @@ export default function KanbanBoard() {
           {productionOrders.length} commande{productionOrders.length !== 1 ? 's' : ''} en cours
         </p>
         <button
-          onClick={() => downloadAllDXF(orders)}
+          onClick={downloadAll}
+          disabled={Boolean(progress)}
           className="flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm
                      rounded-lg transition-colors font-medium"
         >
-          ⬇ Tout télécharger (ZIP)
+          {progress ?? '⬇ Fichiers de découpe à produire (ZIP)'}
         </button>
       </div>
 

@@ -4,6 +4,7 @@ import { formatEuros, formatSurcharge } from '../../lib/formatEuros'
 import { motifLabel } from '../../lib/panelDesign'
 import { materialLabel } from '../../lib/materials'
 import { hasWhiteBack } from '../../lib/panelMaterials'
+import { orderBlocker } from '../../lib/useCutCheckSync'
 import { getFixing } from '../../lib/fixings'
 import { getPlacementLabel } from '../../lib/rooms'
 import { isLibraryMotif } from '../../lib/library/libraryClient'
@@ -43,9 +44,15 @@ function Check({ on }) {
   )
 }
 
+const orderBlockerReason = s => orderBlocker(s)?.reason ?? null
+
 // État du contrôle de découpe, avec un raccourci vers l'étape qui permet de corriger
 function CutStatus({ onStep }) {
   const cutCheck = useConfiguratorStore(s => s.cutCheck)
+  const blocker = useConfiguratorStore(orderBlockerReason)
+  if (blocker && cutCheck?.status !== 'bad') {
+    return <div className="rounded-2xl border border-slate-700 bg-slate-800/40 px-4 py-3 text-sm text-slate-300">{blocker}</div>
+  }
   if (!cutCheck?.status || cutCheck.status === 'error') return null
   if (cutCheck.status === 'ok') {
     return (
@@ -57,7 +64,7 @@ function CutStatus({ onStep }) {
   // Bande du ruban : le motif se réduit ou se déplace, le texte se déplace, à l'étape Personnaliser
   const fixStep = cutCheck.textIslands > 0 || (cutCheck.status !== 'bad' && cutCheck.stripBand) ? 'custom' : 'motif'
   const message = cutCheck.status === 'bad'
-    ? '⚠ Des morceaux tomberaient à la découpe.'
+    ? '⚠ Des morceaux tomberaient à la découpe : le panneau ne peut pas être commandé tel quel.'
     : cutCheck.stripBand
       ? '⚠ Le motif ou le texte entre dans la bande réservée au ruban, le long des bords.'
       : '⚠ Découpe fragile par endroits.'

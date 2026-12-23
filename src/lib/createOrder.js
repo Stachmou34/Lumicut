@@ -38,12 +38,15 @@ export function resetCheckoutId() {
   storage()?.removeItem(CHECKOUT_KEY)
 }
 
-// Articles envoyés au serveur : seulement les configurations (jamais de prix, il les recalcule)
+// Articles envoyés au serveur : les configurations et le dessin du motif (jamais de prix, il les recalcule)
 export function orderItemsFromCart(items) {
   return items.map(item => ({
     design: item.config?.design ?? null,
     quantity: item.quantity,
     motifName: item.config?.motif?.name ?? null,
+    // Dessin du motif, figé à l'ajout au panier (absent des paniers d'avant)
+    motifSvg: item.config?.motif?.svg ?? null,
+    motifFullPanel: item.config?.motif?.fullPanel === true,
   }))
 }
 

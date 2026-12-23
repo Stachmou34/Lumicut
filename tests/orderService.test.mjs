@@ -122,3 +122,24 @@ test('double clic : la seconde requête retrouve la commande créée par la prem
   assert.equal(db.rows.length, 1)
   assert.equal(res.orderId, db.rows[0].id)
 })
+
+test('le dessin du motif est figé avec la commande ; rien d’exécutable n’est accepté', async () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path fill="black" d="M0 0L10 0L10 10Z"/></svg>'
+  const order = async (item) => {
+    const db = memoryOrders()
+    await createOrUpdateOrder(input({ items: [{ design: design(PANEL_M), quantity: 1, ...item }] }), { db, stripe: fakeStripe() })
+    return db.rows[0].items[0]
+  }
+  assert.deepEqual((await order({ motifSvg: svg, motifFullPanel: true })).motif, { svg, fullPanel: true })
+  assert.equal((await order({})).motif, null) // panier d'avant : l'atelier recalcule
+  for (const bad of ['texte', svg.replace('<path', '<script>x</script><path'), svg.replace('<path', '<path onload="x"'), svg.replace('<path', '<image href="x"/><path')]) {
+    await assert.rejects(order({ motifSvg: bad }), /Dessin du motif illisible/)
+  }
+})
+
+test('motif « En ligne » : refusé si son dessin n’a pas été gardé', async () => {
+  const items = extra => [{ design: design({ ...PANEL_M, motifId: 'ai-generated', ...extra }), quantity: 1 }]
+  const run = extra => createOrUpdateOrder(input({ items: items(extra) }), { db: memoryOrders(), stripe: fakeStripe() })
+  await assert.rejects(run({}), /En ligne/)
+  await run({ onlineMotif: 'mdi:deer' })
+})

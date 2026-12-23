@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { searchSVGRepo, fetchSVGContent } from '../../lib/svgrepoClient'
-import { cleanSVGForLaser } from '../../lib/svgCleaner'
-import { getCachedSVG, cacheSVG } from '../../lib/svgCache'
+import { searchSVGRepo } from '../../lib/svgrepoClient'
+import { loadOnlineMotif } from '../../lib/onlineMotif'
 import { useConfiguratorStore } from '../../store/configuratorStore'
 import { useFavoritesStore } from '../../store/favoritesStore'
 import SVGRepoThumbnail from './SVGRepoThumbnail'
@@ -65,28 +64,16 @@ export default function SVGRepoSearch() {
 
   // Sélection d'un motif — téléchargement + nettoyage
   const handleSelect = async (motif) => {
-    const cacheKey = motif.id
-
-    // Vérifier le cache d'abord
-    const cached = getCachedSVG(cacheKey)
-    if (cached) {
-      setMotif(cached, 'svgrepo')
-      return
-    }
-
     setSelecting(motif.id)
     setWarnings([])
     try {
-      const raw = await fetchSVGContent(motif.id)
-      const { svgString, warnings: w } = cleanSVGForLaser(raw)
-      cacheSVG(cacheKey, svgString)
-
+      const { svg, warnings: w } = await loadOnlineMotif(motif.id)
       if (w.length > 0) {
         // Montrer les warnings avant d'appliquer
-        setPendingMotif({ svgString, motif })
+        setPendingMotif({ svgString: svg, motif })
         setWarnings(w)
       } else {
-        setMotif(svgString, 'svgrepo')
+        setMotif(svg, motif.id)
       }
     } catch (e) {
       setError(`Ce motif n'est pas compatible : ${e.message}`)
@@ -97,7 +84,7 @@ export default function SVGRepoSearch() {
 
   const confirmApply = () => {
     if (pendingMotif) {
-      setMotif(pendingMotif.svgString, 'svgrepo')
+      setMotif(pendingMotif.svgString, pendingMotif.motif.id)
       setPendingMotif(null)
       setWarnings([])
     }

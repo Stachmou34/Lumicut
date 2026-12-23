@@ -15,9 +15,9 @@ function getRec(ans){
   else if(recipient==='enfant')motifId='cerf'
   let sizePreset='M',w=60,h=30
   if(recipient==='entreprise'){sizePreset='L';w=80;h=40}
-  let textFont='Inter'
-  if(style==='romantique'||occasion==='mariage')textFont='Dancing Script'
-  if(occasion==='naissance')textFont='Nunito'
+  let textFont='Saira Stencil One'
+  if(style==='romantique'||occasion==='mariage')textFont='Stardos Stencil'
+  if(occasion==='naissance')textFont='Saira Stencil One'
   return{motifId,sizePreset,w,h,textFont}
 }
 

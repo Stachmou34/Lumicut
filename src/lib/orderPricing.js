@@ -20,6 +20,8 @@ export const COUNTRIES = ['FR', 'BE', 'LU', 'MC', 'CH', 'OTHER']
 const TEXT_LIMITS = { textContent: 30, textSecondary: 40, engraving: 60 }
 // Taille maximale d'un design encodé (motif généré compris)
 const MAX_DESIGN_LENGTH = 60000
+// Taille maximale du dessin d'un motif (les plus détaillés de la bibliothèque restent bien en dessous)
+export const MAX_MOTIF_SVG_LENGTH = 1500000
 
 // Erreur de commande affichable telle quelle au client
 export class OrderError extends Error {
@@ -121,8 +123,27 @@ export function quoteOrder({ items, country }) {
   }
 }
 
+// Dessin du motif figé avec la commande : { svg, fullPanel }, ou null pour un ancien panier (l'atelier le
+// recalcule alors à partir du design). Seulement des formes : rien d'exécutable n'est enregistré ; l'admin
+// le nettoie de nouveau avant de s'en servir.
+export function motifDrawing(item, panel) {
+  const svg = item?.motifSvg
+  if (svg == null) {
+    // Motif « En ligne » d'un ancien panier : son dessin n'a pas été gardé, l'atelier ne pourrait pas le découper
+    if (panel?.motifId === 'ai-generated' && !panel.onlineMotif) {
+      throw new OrderError('Le dessin de votre motif « En ligne » est perdu : retirez ce panneau et ajoutez-le à nouveau depuis le studio')
+    }
+    return null
+  }
+  if (typeof svg !== 'string' || svg.length > MAX_MOTIF_SVG_LENGTH || !/^\s*<svg[\s>]/.test(svg)
+    || !/<\/svg>\s*$/.test(svg) || /<(?!\/?(svg|g|path|circle|ellipse|rect|line|polyline|polygon)[\s/>])|\son\w+\s*=|href|url\s*\(/i.test(svg)) {
+    throw new OrderError('Dessin du motif illisible : retirez ce panneau et ajoutez-le à nouveau depuis le studio')
+  }
+  return { svg, fullPanel: item.motifFullPanel === true }
+}
+
 // Ce que l'atelier doit savoir d'un article : dimensions, matière, éclairage à préparer, options
-export function workshopItem(line, motifName = null) {
+export function workshopItem(line, motifName = null, motif = null) {
   const { panel, quantity, unitPrice, lineTotal } = line
   return {
     motifId: panel.motifId ?? null,
@@ -137,6 +158,7 @@ export function workshopItem(line, motifName = null) {
     quantity,
     unitPrice,
     lineTotal,
+    motif,
     // Design complet tel qu'il a été vérifié et facturé (texte, positions, motif, style de découpe…)
     design: panel,
   }

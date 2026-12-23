@@ -6,6 +6,7 @@
 export const MASK_MAX_PX = 2048
 
 import { textAnchor, textSizes } from './panelLayout'
+import { ensureFont } from './fonts'
 
 // Positions du texte dans le repère 200 (mêmes valeurs que l'aperçu 2D)
 export { TEXT_X, TEXT_Y } from './panelLayout'
@@ -92,16 +93,6 @@ export function maskCanvasSize(widthCm, heightCm, maxPx = MASK_MAX_PX) {
     : { w: Math.max(1, Math.round(maxPx * ratio)), h: maxPx }
 }
 
-// Attend que la police du texte soit chargée (sinon le canvas utiliserait une police de repli)
-async function ensureFont(family, sizePx) {
-  if (!document.fonts?.load) return
-  try {
-    await document.fonts.load(`${Math.round(sizePx)}px "${family}"`)
-  } catch {
-    // Police indisponible : le navigateur utilisera la police de repli
-  }
-}
-
 function drawText(ctx, text, x, y, sizePx, family, spacingPx) {
   if (!text) return
   ctx.font = `${sizePx}px "${family}", sans-serif`
@@ -173,6 +164,8 @@ export async function buildCutMask(design, maxPx = MASK_MAX_PX) {
   // Texte découpé dans la matière
   if (design.showText && (design.textContent || design.textSecondary)) {
     const mainSize = textSizes(design).main * u
+    // Police chargée avant tout calcul : la position prédéfinie dépend de la largeur du texte
+    await ensureFont(design.textFont, `${design.textContent ?? ''}${design.textSecondary ?? ''}`)
     // Ancrage : position prédéfinie ou libre (déplacée à la souris), puis rotation autour de ce point
     const anchor = textAnchor(design)
     ctx.save()
@@ -181,7 +174,6 @@ export async function buildCutMask(design, maxPx = MASK_MAX_PX) {
     ctx.fillStyle = '#000000'
     ctx.textAlign = design.textAlign === 'left' || design.textAlign === 'right' ? design.textAlign : 'center'
     ctx.textBaseline = 'middle'
-    await ensureFont(design.textFont, mainSize)
     drawText(ctx, design.textContent, 0, 0, mainSize, design.textFont, design.textLetterSpacing * u)
     drawText(ctx, design.textSecondary, 0, mainSize * 1.2, mainSize * 0.55, design.textFont, design.textLetterSpacing * 0.5 * u)
     ctx.restore()

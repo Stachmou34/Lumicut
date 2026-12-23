@@ -1,5 +1,5 @@
 // Fixations du panneau : types de quincaillerie, déport et position des trous.
-// Fonctions pures, partagées par la vue 3D, le studio et (à terme) le fichier de découpe DXF,
+// Fonctions pures, partagées par la vue 3D, le studio et le fichier de découpe (computePieces),
 // pour que les trous percés soient exactement ceux que le client a vus.
 // Unités : centimètres, origine au centre du panneau, x vers la droite, y vers le haut.
 

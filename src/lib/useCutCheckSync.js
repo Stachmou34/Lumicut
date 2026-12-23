@@ -1,10 +1,30 @@
 import { useEffect, useRef } from 'react'
 import { useConfiguratorStore } from '../store/configuratorStore'
-import { designFromState } from './panelDesign'
+import { designFromState, motifLoading } from './panelDesign'
 import { analyzeCut } from './cutAnalysis'
 import { getPanelMaterial } from './panelMaterials'
 import { stripBandMm, scaleToClearBand } from './stripBand'
 import { SCALE_LIMITS } from './panelEditing'
+
+// Le panneau peut-il être commandé tel quel ? Renvoie null si oui, sinon { reason, label, step } :
+// la raison, le texte court du bouton et l'étape où corriger (null pendant un calcul ou un chargement).
+export function orderBlocker(s) {
+  if (s.motifError && s.motifId === 'ai-generated') {
+    return { reason: 'Ce motif en ligne n’est plus disponible : choisissez-en un autre.', label: 'Changer de motif', step: 'motif' }
+  }
+  if (motifLoading(s)) return { reason: 'Le motif se charge…', label: 'Chargement…', step: null }
+  const check = s.cutCheck
+  if (!check || check.pending) return { reason: 'Contrôle de la découpe en cours…', label: 'Vérification…', step: null }
+  if (check.empty) return { reason: 'Rien à découper : choisissez un motif ou ajoutez un texte.', label: 'Choisir un motif', step: 'motif' }
+  if (check.status === 'bad') {
+    return {
+      reason: 'Des morceaux tomberaient à la découpe : le panneau ne peut pas être fabriqué tel quel.',
+      label: 'Corriger la découpe',
+      step: check.textIslands > 0 ? 'custom' : 'motif',
+    }
+  }
+  return null
+}
 
 // Recalcule le contrôle de fabrication à chaque changement du design (après une courte pause),
 // et le range dans le store pour la carte d'état, la vue 2D et la vue 3D.
@@ -87,6 +107,7 @@ export function useCutCheckSync() {
           fragile: full.fragile,
           thin: full.thin,
           textIslands,
+          empty: !full.cutBox, // rien à découper (motif vide ou caché, sans texte)
           stripBand,
           autoFit: autoFit.current,
           minBridgeMm,

@@ -1,7 +1,7 @@
 // Sérialisation d'un design pour les liens de partage et les designs sauvegardés
 
 export const DESIGN_KEYS = [
-  'motifId', 'motifScale', 'motifX', 'motifY', 'motifRotation', 'motifMirrorH', 'motifMirrorV',
+  'motifId', 'onlineMotif', 'motifScale', 'motifX', 'motifY', 'motifRotation', 'motifMirrorH', 'motifMirrorV',
   'showText', 'textContent', 'textSecondary', 'textFont', 'textAlign', 'textLetterSpacing', 'textSize', 'textPosition',
   'textX', 'textY', 'textRotation',
   'sizePreset', 'width', 'height', 'material', 'ledColor', 'ledPreset', 'dimmer', 'mounting', 'engraving', 'giftWrap',

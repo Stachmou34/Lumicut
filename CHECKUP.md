@@ -88,7 +88,9 @@ Légende : 🔁 déjà dans `docs/AUDIT.md`, toujours ouvert · 🆕 trouvé pen
 
 ### Fabrication
 
-**6. 🔁 Aucun fichier de découpe complet** (audit F1–F3)
+**6. ✅ Aucun fichier de découpe complet** (audit F1–F3) (corrigé le 23/12)
+- Corrigé : fiche de commande → « Fichiers de découpe » : DXF et SVG en mm réels (façade avec motif et texte, trous, bandes
+  du U avec l'encoche), kerf de l'atelier compris (`computePieces.js`). `generate-order-dxf` est supprimée.
 - Constat :
   - le bouton de production de l'admin télécharge **le motif seul**, en SVG : pas de contour du panneau, pas de texte, pas de trous de fixation, pas de dimensions réelles ;
   - le DXF généré par le serveur après paiement est faux : les tailles en cm sont lues comme des mm (panneau de 60 × 30 mm), le motif est absent et les 2 trous sont en dur.
@@ -96,17 +98,17 @@ Légende : 🔁 déjà dans `docs/AUDIT.md`, toujours ouvert · 🆕 trouvé pen
   - générer dans le navigateur (décision de `CLAUDE.md`) un fichier complet en mm : contour, motif vectoriel dans le style choisi et à l'échelle, texte vectorisé, trous de la fixation choisie, kerf ;
   - supprimer ou corriger `generate-order-dxf`.
 
-**7. 🆕 Le motif « En ligne » est perdu à la commande**
+**7. ✅ Le motif « En ligne » est perdu à la commande** (corrigé le 23/12 : référence gardée dans le design, dessin dans la commande)
 - Constat : seul l'identifiant `ai-generated` est enregistré, pas le dessin (`aiMotifSvg` n'est pas dans `DESIGN_KEYS`).
   - L'atelier reçoit un fichier sans motif.
   - Un lien de partage avec ce motif s'ouvre vide.
 - À faire : enregistrer le SVG, ou la référence Iconify (collection + icône), dans le design.
 
-**8. 🆕 Le fichier n'est pas figé au moment de la commande**
+**8. ✅ Le fichier n'est pas figé au moment de la commande** (corrigé le 23/12 : le dessin du motif est enregistré avec la commande)
 - Constat : les motifs de la bibliothèque sont relus dans `public/library` quand l'atelier télécharge le fichier. Si la bibliothèque est reconstruite entre-temps, le panneau fabriqué peut différer de celui qui a été vu et payé.
 - À faire : stocker au paiement le SVG final de découpe avec la commande (Supabase Storage), ou à défaut une version de la bibliothèque.
 
-**9. 🆕 Le texte par défaut fait tomber des morceaux**
+**9. ✅ Le texte par défaut fait tomber des morceaux** (corrigé le 23/12 : police pochoir par défaut, commande bloquée si des morceaux tombent)
 - Constat (vu) : avec la police par défaut, « Léa & Hugo » donne 11 morceaux qui tombent (intérieur des a, o, e, &). Le contrôle l'affiche et propose une police pochoir, mais rien n'empêche de commander.
 - À faire, au choix :
   - une police pochoir par défaut ;

@@ -1,30 +1,7 @@
 import { useConfiguratorStore } from '../../store/configuratorStore'
 import { motion } from 'framer-motion'
 import { SCALE_LIMITS } from '../../lib/panelEditing'
-
-export const FONTS = [
-  { id: 'Inter',           label: 'Moderne Sans',     style: 'font-sans',       google: 'Inter:wght@400;700' },
-  { id: 'Playfair Display',label: 'Serif Élégant',    style: 'font-serif',      google: 'Playfair+Display:wght@400;700' },
-  { id: 'Dancing Script',  label: 'Script Manuscrit', style: 'italic',          google: 'Dancing+Script:wght@400;700' },
-  { id: 'Bebas Neue',      label: 'Bold Impact',      style: 'tracking-widest', google: 'Bebas+Neue' },
-  { id: 'Saira Stencil One', label: 'Pochoir moderne ✓', style: '',             local: true },
-  { id: 'Stardos Stencil', label: 'Pochoir classique ✓', style: '',           local: true },
-  { id: 'Oswald',          label: 'Condensée',        style: 'uppercase',       google: 'Oswald:wght@400;700' },
-  { id: 'Nunito',          label: 'Rounded',          style: '',                google: 'Nunito:wght@400;700' },
-  { id: 'UnifrakturMaguntia', label: 'Gothic',        style: '',                google: 'UnifrakturMaguntia' },
-  { id: 'Raleway',         label: 'Minimal Thin',     style: 'font-light',      google: 'Raleway:wght@300;400' },
-]
-
-// Load Google Fonts dynamically
-function loadFont(googleId) {
-  const linkId = `gfont-${googleId.replace(/[^a-z]/gi,'')}`
-  if (document.getElementById(linkId)) return
-  const link = document.createElement('link')
-  link.id = linkId
-  link.rel = 'stylesheet'
-  link.href = `https://fonts.googleapis.com/css2?family=${googleId}&display=swap`
-  document.head.appendChild(link)
-}
+import { FONTS, loadFontSheet } from '../../lib/fonts'
 
 function Slider({ label, value, min, max, step, unit, onChange }) {
   return (
@@ -102,7 +79,7 @@ export default function TextEditor() {
         <span className="text-xs text-slate-400">Police</span>
         <div className="grid grid-cols-2 gap-1.5">
           {FONTS.map(f => {
-            if (!f.local) loadFont(f.google)
+            loadFontSheet(f.id).catch(() => {}) // police indisponible : l'aperçu garde celle du navigateur
             return (
               <button
                 key={f.id}

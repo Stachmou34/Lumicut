@@ -19,7 +19,7 @@ create table if not exists orders (
   billing_address jsonb,
   config jsonb,              -- résumé du premier panneau (format historique lu par l'admin)
   items jsonb,               -- tous les panneaux commandés : dimensions, matière, éclairage, options, design vérifié, prix
-  dxf_url text,              -- URL du DXF stocké dans Supabase Storage
+  dxf_url text,              -- plus utilisé : le fichier de découpe est préparé dans l'admin
   preview_url text,          -- URL du SVG preview
   subtotal numeric(10,2),
   shipping_cost numeric(10,2) default 0,

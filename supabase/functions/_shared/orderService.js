@@ -5,7 +5,7 @@
 //   même après des allers-retours entre le récapitulatif et le paiement.
 // Indépendant de l'environnement : la fonction Supabase (Deno) et dev-server.js (Node) lui passent
 // leur accès à la base (db) et leur client Stripe ; les tests lui passent des doublures.
-import { quoteOrder, workshopItem, OrderError, COUNTRIES } from './lumicut.js'
+import { quoteOrder, workshopItem, motifDrawing, OrderError, COUNTRIES } from './lumicut.js'
 
 const CHECKOUT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/
@@ -49,7 +49,7 @@ export function validateCustomer(c) {
 
 // Ligne de la table orders : tous les articles, plus un résumé du premier au format lu par l'admin
 export function buildOrderRow({ checkoutId, customer, quote, items }) {
-  const lines = quote.lines.map((line, i) => workshopItem(line, items[i]?.motifName))
+  const lines = quote.lines.map((line, i) => workshopItem(line, items[i]?.motifName, motifDrawing(items[i], line.panel)))
   const first = lines[0]
   return {
     checkout_id: checkoutId,
@@ -95,7 +95,7 @@ function fingerprint(text) {
   return h.toString(16)
 }
 
-// Point d'entrée : input = { checkoutId, customer, items: [{ design, quantity, motifName }] }.
+// Point d'entrée : input = { checkoutId, customer, items: [{ design, quantity, motifName, motifSvg, motifFullPanel }] }.
 // Renvoie de quoi afficher et payer : numéro de commande, montant calculé ici, secret du paiement Stripe.
 export async function createOrUpdateOrder(input, { db, stripe, now = () => new Date() }) {
   const checkoutId = input?.checkoutId

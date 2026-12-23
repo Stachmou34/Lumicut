@@ -113,12 +113,19 @@ npx supabase functions deploy send-order-email --no-verify-jwt
 ```
 
 ```bash
-npx supabase functions deploy generate-order-dxf --no-verify-jwt
-```
-
-```bash
 npx supabase functions deploy send-review-requests --no-verify-jwt
 ```
+
+L'ancienne fonction `generate-order-dxf` n'existe plus : son fichier était faux (dimensions divisées par dix, sans motif).
+Si tu l'avais déjà installée, supprime-la :
+
+```bash
+npx supabase functions delete generate-order-dxf
+```
+
+Le fichier de découpe se prépare maintenant dans l'admin : fiche d'une commande → « Fichiers de découpe », ou page
+Production pour toutes les commandes à produire. Avant la première découpe, mesure le kerf de ton laser et saisis-le
+dans la fiche.
 
 Ce que fait chacune :
 
@@ -128,7 +135,6 @@ Ce que fait chacune :
 | `stripe-webhook` | Stripe seulement (signature vérifiée) | passe la commande « payée » si le montant reçu est le bon, gère échecs et remboursements |
 | `ai-advisor` | tout le monde (30 messages / heure / visiteur, 1 500 / jour au total) | conseiller IA, la clé reste sur le serveur |
 | `send-order-email` | le serveur et les administrateurs connectés | emails aux clients |
-| `generate-order-dxf` | le serveur et les administrateurs connectés | fichier de découpe (encore incomplet : lot 2 du check-up) |
 | `send-review-requests` | la tâche planifiée seulement (clé de service) | demandes d'avis J+10 |
 
 ## 7. Brancher le webhook Stripe

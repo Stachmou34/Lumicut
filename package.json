@@ -21,6 +21,7 @@
     "@stripe/react-stripe-js": "^6.2.0",
     "@stripe/stripe-js": "^9.2.0",
     "@supabase/supabase-js": "^2.103.2",
+    "clipper-lib": "^6.4.2",
     "d3-contour": "4.0.2",
     "d3-delaunay": "^6.0.4",
     "framer-motion": "^12.38.0",

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAdminStore, STATUS_CONFIG, MATERIAL_LABELS, MOTIF_LABELS } from '../../store/adminStore'
-import { motifSvgForProduction } from '../../lib/library/productionSvg'
+import CutFilePanel from './CutFilePanel'
 import { lightingBomLines } from '../../lib/lighting/lightingCatalog'
 import { materialLabel } from '../../lib/materials'
 import { hasWhiteBack } from '../../lib/panelMaterials'
@@ -29,23 +29,6 @@ function itemTitle(item) {
 function itemOptions(item) {
   return [item.options?.giftWrap && 'Emballage cadeau', item.options?.dimmer && 'Variateur', item.options?.engraving && `Gravure : ${item.options.engraving}`]
     .filter(Boolean)
-}
-
-// Télécharge le SVG du motif comme fichier de production
-async function downloadProductionFile(order) {
-  const motifId = order.config?.motif
-  const svgContent = (await motifSvgForProduction(order.config)) ?? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
-    <rect width="400" height="300" fill="white"/>
-    <text x="200" y="150" text-anchor="middle" font-size="24" fill="black">${motifId ?? 'Motif'}</text>
-  </svg>`
-
-  const blob = new Blob([svgContent], { type: 'image/svg+xml' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${order.id}_${String(motifId ?? 'motif').replace(/[^\w-]+/g, '-')}_production.svg`
-  a.click()
-  URL.revokeObjectURL(url)
 }
 
 // Génère et ouvre une fenêtre d'impression pour le bon de livraison.
@@ -175,14 +158,6 @@ export default function OrderDetailModal({ order, onClose }) {
             </select>
 
             <button
-              onClick={() => downloadProductionFile(order)}
-              className="flex items-center gap-1.5 px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700
-                         text-white text-sm rounded-lg transition-colors"
-            >
-              ⬇ DXF production
-            </button>
-
-            <button
               onClick={() => printDeliveryNote(order)}
               className="flex items-center gap-1.5 px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700
                          text-white text-sm rounded-lg transition-colors"
@@ -254,6 +229,8 @@ export default function OrderDetailModal({ order, onClose }) {
               </div>
             </section>
           )}
+
+          <CutFilePanel order={order} />
 
           {/* Adresse de livraison */}
           <section>

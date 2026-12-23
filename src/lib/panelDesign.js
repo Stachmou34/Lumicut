@@ -27,7 +27,8 @@ export function resolveMotifSvg(s, width, height) {
     minBridgeMm: getPanelMaterial(s.material).minBridgeMm,
   })
   if (s.motifId === 'generated' && s.generator) return generate(s.generator)
-  if (s.motifId === 'ai-generated' && s.aiMotifSvg) return { svg: s.aiMotifSvg, fullPanel: false }
+  // Motif « En ligne » : vide le temps du chargement (jamais remplacé par un autre motif)
+  if (s.motifId === 'ai-generated') return { svg: s.aiMotifSvg || EMPTY_SVG, fullPanel: false }
   // Motif de la bibliothèque : dans son style de découpe (calculé à la taille réelle du motif),
   // ou en silhouette ; SVG vide le temps du chargement
   if (isLibraryMotif(s.motifId)) {
@@ -54,10 +55,15 @@ export function resolveMotifSvg(s, width, height) {
   return motif.generator ? generate(motif.generator) : { svg: motif.svg, fullPanel: false }
 }
 
+// Le motif est-il encore en cours de chargement ? (rien à découper, donc rien à commander)
+export function motifLoading(s) {
+  return resolveMotifSvg(s, s.width || 60, s.height || 30).svg === EMPTY_SVG
+}
+
 // Nom lisible du motif courant
 export function motifLabel(s) {
   if (s.motifId === 'generated' && s.generator) return s.generatorName || getGenerator(s.generator.type).label
-  if (s.motifId === 'ai-generated') return 'Motif importé'
+  if (s.motifId === 'ai-generated') return s.onlineMotif ? `Motif en ligne « ${s.onlineMotif.split(':')[1].replace(/-/g, ' ')} »` : 'Motif importé'
   if (isLibraryMotif(s.motifId)) {
     const id = libraryIdOf(s.motifId)
     return s.libraryName || libraryIndex()?.motifs.find(m => m.id === id)?.name || id

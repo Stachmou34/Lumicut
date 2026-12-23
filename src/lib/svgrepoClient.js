@@ -4,6 +4,9 @@
 
 const BASE = import.meta.env.DEV ? '/api/iconify' : 'https://api.iconify.design'
 
+// Référence d'un motif en ligne : « collection:icône »
+export const isOnlineMotif = id => typeof id === 'string' && /^[a-z0-9-]{1,60}:[a-z0-9-]{1,120}$/.test(id)
+
 // Sets d'icônes les plus pertinents pour la découpe laser déco
 const LASER_SETS = [
   'game-icons',    // animaux, nature, fantasy — idéal laser

@@ -5,6 +5,8 @@ import { snapshotOf, sameSnapshot } from '../lib/panelEditing'
 import { normalizeLighting, lightingChange, presetChange } from '../lib/lighting/lightingCatalog'
 import { getSizePreset, clampCustomSize } from '../lib/sizes'
 import { sanitizeSvg } from '../lib/sanitizeSvg'
+import { isOnlineMotif } from '../lib/svgrepoClient'
+import { DEFAULT_FONT } from '../lib/fonts'
 
 // Éclairage par défaut : LED blanche standard, blanc chaud (modèles et règles dans lib/lighting)
 const DEFAULT_LIGHTING = normalizeLighting({ lightModel: 'standard', ledPreset: 'warm' })
@@ -17,6 +19,12 @@ export const useConfiguratorStore = create((set, get) => ({
     // Un motif généré sans sa description ne peut pas être recréé : retour au motif par défaut
     if (patch.motifId === 'generated' && !patch.generator) patch.motifId = 'arbre-de-vie'
     if (patch.motifId === 'generated') patch.motifSource = 'generator'
+    // Motif « En ligne » : son dessin est rechargé à partir de sa référence (useLibrarySync) ; un ancien design
+    // qui ne l'a pas gardée ne peut pas être recréé : retour au motif par défaut
+    if (patch.motifId === 'ai-generated') {
+      if (isOnlineMotif(patch.onlineMotif)) Object.assign(patch, { aiMotifSvg: null, motifSource: 'svgrepo' })
+      else patch.motifId = 'arbre-de-vie'
+    }
     // Motif de la bibliothèque : son SVG est rechargé par useLibrarySync
     if (typeof patch.motifId === 'string' && patch.motifId.startsWith('lib:')) {
       Object.assign(patch, { librarySvg: null, librarySvgId: null, libraryForme: null, libraryFormeId: null, motifSource: 'library' })
@@ -78,9 +86,11 @@ export const useConfiguratorStore = create((set, get) => ({
 
   // --- Motif custom (SVGRepo / upload) ---
   aiMotifSvg: null,
+  motifError: false, // motif « En ligne » impossible à recharger (hors connexion, icône retirée)
+  onlineMotif: null, // référence du motif « En ligne » (« collection:icône »), gardée avec le design
   motifSource: 'library', // 'library' | 'svgrepo' | 'generator'
   // SVG venu de l'extérieur : nettoyé (formes seulement) avant d'être affiché, même s'il vient du cache local
-  setMotif: (svg, source = 'svgrepo') => set({ aiMotifSvg: sanitizeSvg(svg), motifId: 'ai-generated', motifSource: source }),
+  setMotif: (svg, reference) => set({ aiMotifSvg: sanitizeSvg(svg), onlineMotif: reference, motifId: 'ai-generated', motifSource: 'svgrepo' }),
 
   // --- Motif généré (lib/generators) : { type, seed, params }, recalculé à chaque changement ---
   generator: null,
@@ -113,7 +123,7 @@ export const useConfiguratorStore = create((set, get) => ({
   setTextContent: (v) => set({ textContent: v }),
   textSecondary: '',
   setTextSecondary: (v) => set({ textSecondary: v }),
-  textFont: 'Inter',
+  textFont: DEFAULT_FONT,
   setTextFont: (v) => set({ textFont: v }),
   textAlign: 'center',
   // Un alignement prédéfini remplace la position libre (texte déplacé à la souris)

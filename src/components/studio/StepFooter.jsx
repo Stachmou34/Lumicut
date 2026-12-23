@@ -4,14 +4,17 @@ import { computePrice } from '../../lib/computePrice'
 import { nextStep, prevStep } from '../../lib/studioSteps'
 import { formatEuros } from '../../lib/formatEuros'
 import { useAddToCart } from '../../lib/useAddToCart'
+import { orderBlocker } from '../../lib/useCutCheckSync'
 
-// Bas du panneau, toujours visible : prix à jour, retour, étape suivante ou ajout au panier
+// Bas du panneau, toujours visible : prix à jour, retour, étape suivante ou ajout au panier.
+// Un panneau impossible à découper ne va pas au panier : le bouton mène alors à l'étape qui permet de le corriger.
 export default function StepFooter({ step, onStep }) {
   const config = useConfiguratorStore()
   const { total, freeShipping } = computePrice(config)
   const next = nextStep(step)
   const prev = prevStep(step)
   const addToCart = useAddToCart()
+  const blocker = next ? null : orderBlocker(config)
 
   return (
     <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900 px-4 lg:px-7 py-3 flex items-center gap-3">
@@ -59,10 +62,12 @@ export default function StepFooter({ step, onStep }) {
       ) : (
         <button
           type="button"
-          onClick={addToCart}
-          className="h-11 flex-shrink-0 px-5 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-sm font-semibold transition-colors"
+          onClick={blocker ? () => onStep(blocker.step) : addToCart}
+          disabled={Boolean(blocker && !blocker.step)}
+          title={blocker?.reason}
+          className="h-11 flex-shrink-0 px-5 rounded-full bg-amber-400 hover:bg-amber-300 disabled:bg-slate-700 disabled:text-slate-400 text-black text-sm font-semibold transition-colors"
         >
-          Ajouter au panier
+          {blocker ? blocker.label : 'Ajouter au panier'}
         </button>
       )}
     </div>

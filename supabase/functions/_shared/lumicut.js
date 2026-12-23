@@ -316,6 +316,7 @@ function getSizePreset(id) {
 // src/lib/designSerializer.js
 var DESIGN_KEYS = [
   "motifId",
+  "onlineMotif",
   "motifScale",
   "motifX",
   "motifY",
@@ -394,6 +395,7 @@ var VAT_RATE = 0.2;
 var COUNTRIES = ["FR", "BE", "LU", "MC", "CH", "OTHER"];
 var TEXT_LIMITS = { textContent: 30, textSecondary: 40, engraving: 60 };
 var MAX_DESIGN_LENGTH = 6e4;
+var MAX_MOTIF_SVG_LENGTH = 15e5;
 var OrderError = class extends Error {
   constructor(message) {
     super(message);
@@ -476,7 +478,20 @@ function quoteOrder({ items, country }) {
     priceHt: round2(total / (1 + VAT_RATE))
   };
 }
-function workshopItem(line, motifName = null) {
+function motifDrawing(item, panel) {
+  const svg = item?.motifSvg;
+  if (svg == null) {
+    if (panel?.motifId === "ai-generated" && !panel.onlineMotif) {
+      throw new OrderError("Le dessin de votre motif \xAB En ligne \xBB est perdu : retirez ce panneau et ajoutez-le \xE0 nouveau depuis le studio");
+    }
+    return null;
+  }
+  if (typeof svg !== "string" || svg.length > MAX_MOTIF_SVG_LENGTH || !/^\s*<svg[\s>]/.test(svg) || !/<\/svg>\s*$/.test(svg) || /<(?!\/?(svg|g|path|circle|ellipse|rect|line|polyline|polygon)[\s/>])|\son\w+\s*=|href|url\s*\(/i.test(svg)) {
+    throw new OrderError("Dessin du motif illisible : retirez ce panneau et ajoutez-le \xE0 nouveau depuis le studio");
+  }
+  return { svg, fullPanel: item.motifFullPanel === true };
+}
+function workshopItem(line, motifName = null, motif = null) {
   const { panel, quantity, unitPrice, lineTotal } = line;
   return {
     motifId: panel.motifId ?? null,
@@ -491,6 +506,7 @@ function workshopItem(line, motifName = null) {
     quantity,
     unitPrice,
     lineTotal,
+    motif,
     // Design complet tel qu'il a été vérifié et facturé (texte, positions, motif, style de découpe…)
     design: panel
   };
@@ -517,6 +533,7 @@ export {
   MAX_QUANTITY,
   OrderError,
   VAT_RATE,
+  motifDrawing,
   panelFromDesign,
   quoteOrder,
   workshopItem

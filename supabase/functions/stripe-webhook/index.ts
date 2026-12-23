@@ -39,12 +39,10 @@ function inBackground(promise: Promise<unknown>) {
 }
 
 const notify = {
-  // Commande payée : email de confirmation et fichier de découpe (l'email n'est envoyé qu'une fois par type)
+  // Commande payée : email de confirmation (envoyé une seule fois). Le fichier de découpe est préparé par
+  // l'atelier dans l'admin, à partir du dessin figé avec la commande.
   orderPaid(orderId: string) {
-    inBackground(Promise.all([
-      callFunction('send-order-email', { orderId, type: 'confirmation' }),
-      callFunction('generate-order-dxf', { orderId }),
-    ]))
+    inBackground(callFunction('send-order-email', { orderId, type: 'confirmation' }))
   },
 }
 

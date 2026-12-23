@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useConfiguratorStore } from '../store/configuratorStore'
 import { useCartStore } from '../store/cartStore'
 import { computePrice } from './computePrice'
-import { motifLabel } from './panelDesign'
+import { motifLabel, resolveMotifSvg } from './panelDesign'
 import { serializeDesign } from './designSerializer'
 import { lightingBom } from './lighting/lightingCatalog'
 
@@ -14,9 +14,11 @@ export function useAddToCart() {
   return () => {
     const config = useConfiguratorStore.getState()
     const { total } = computePrice(config)
+    // Dessin du motif figé : l'atelier découpera exactement celui-ci, même si la bibliothèque change ensuite
+    const drawing = resolveMotifSvg(config, config.width, config.height)
     addItem(
       {
-        motif: { id: config.motifId, name: motifLabel(config) },
+        motif: { id: config.motifId, name: motifLabel(config), svg: drawing.svg, fullPanel: drawing.fullPanel },
         material: config.material,
         width: config.width,
         height: config.height,
