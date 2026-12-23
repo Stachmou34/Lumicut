@@ -92,7 +92,8 @@ function printDeliveryNote(order) {
 
 // Modal de détail d'une commande
 export default function OrderDetailModal({ order, onClose }) {
-  const updateOrderStatus = useAdminStore(s => s.updateOrderStatus)
+  const requestStatus = useAdminStore(s => s.requestStatus)
+  const openShipping = useAdminStore(s => s.openShipping)
   const updateOrderNotes = useAdminStore(s => s.updateOrderNotes)
   const [notes, setNotes] = useState(order.notes ?? '')
   const [notesSaved, setNotesSaved] = useState(false)
@@ -100,7 +101,7 @@ export default function OrderDetailModal({ order, onClose }) {
   if (!order) return null
 
   const handleStatusChange = (e) => {
-    updateOrderStatus(order.id, e.target.value)
+    requestStatus(order.id, e.target.value)
   }
 
   const handleSaveNotes = () => {
@@ -243,6 +244,26 @@ export default function OrderDetailModal({ order, onClose }) {
               <p className="text-gray-400 text-xs mt-1">
                 {order.customer_email}{order.customer_phone ? ` · ${order.customer_phone}` : ''}
               </p>
+              {/* Suivi du colis, dès que la commande est partie */}
+              {(order.tracking || order.status === 'shipped' || order.status === 'delivered') && (
+                <div className="flex items-center justify-between gap-3 border-t border-gray-700 pt-2 mt-2">
+                  {order.tracking ? (
+                    <span>
+                      {order.tracking.carrier} <span className="font-mono">{order.tracking.number}</span>
+                      {order.tracking.url && (
+                        <a href={order.tracking.url} target="_blank" rel="noreferrer" className="ml-2 text-violet-400 hover:text-violet-300 underline">
+                          Suivre ↗
+                        </a>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-gray-400">Expédiée sans numéro de suivi</span>
+                  )}
+                  <button onClick={() => openShipping(order.id)} className="text-violet-400 hover:text-violet-300 whitespace-nowrap">
+                    {order.tracking ? 'Modifier' : 'Ajouter le suivi'}
+                  </button>
+                </div>
+              )}
             </div>
           </section>
 

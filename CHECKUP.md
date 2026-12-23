@@ -210,7 +210,7 @@ Légende : 🔁 déjà dans `docs/AUDIT.md`, toujours ouvert · 🆕 trouvé pen
 **26. 🔁 Emails**
 - ~~L'email « en fabrication » n'est jamais envoyé.~~ ~~Changer un statut depuis le Kanban n'envoie rien.~~ Corrigé le 23/12 : envoi depuis la liste, la fiche et la production ; un échec s'affiche dans l'admin.
 - ~~La relance d'avis filtre sur une colonne qui n'existe pas (`updated_at`) et échoue.~~ Corrigé le 23/12 : date de livraison lue dans l'historique, réponse par email (la page `/review` n'existait pas).
-- Reste : aucun champ ne permet de saisir le numéro de suivi.
+- ~~Aucun champ ne permet de saisir le numéro de suivi.~~ Ajouté le 23/12 : transporteur et numéro demandés à l'expédition, lien dans l'email.
 
 **27. ✅ La page Emails plante** (corrigé le 23/12) quand Supabase n'est pas configuré (pas de garde, contrairement aux autres pages).
 

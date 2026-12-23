@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAdminStore } from '../../store/adminStore'
 import AdminLogin from './AdminLogin'
+import ShippingDialog from './ShippingDialog'
 
 // Liens de la sidebar
 const NAV_LINKS = [
@@ -24,6 +25,8 @@ export default function AdminLayout() {
   const logout          = useAdminStore(s => s.logout)
   const notice          = useAdminStore(s => s.notice)
   const dismissNotice   = useAdminStore(s => s.dismissNotice)
+  const shippingOrder   = useAdminStore(s => s.orders.find(o => o.id === s.shippingId))
+  const closeShipping   = useAdminStore(s => s.closeShipping)
   const navigate        = useNavigate()
 
   // Session Supabase existante, puis suivi des connexions et déconnexions
@@ -115,6 +118,7 @@ export default function AdminLayout() {
           </div>
         )}
         <Outlet />
+        {shippingOrder && <ShippingDialog key={shippingOrder.id} order={shippingOrder} onClose={closeShipping} />}
       </main>
     </div>
   )

@@ -67,7 +67,7 @@ test('avis : livrées depuis 10 à 45 jours, une seule demande, date prise dans 
 async function adminStore() {
   const fakes = {
     supabaseClient: 'export const supabase = { from: () => ({ update: values => ({ eq: async () => globalThis.fakeAdmin.save(values) }) }) }',
-    emailClient: 'export const sendOrderEmail = async (id, type) => globalThis.fakeAdmin.email(id, type)',
+    emailClient: 'export const sendOrderEmail = async (id, type, options) => globalThis.fakeAdmin.email(id, type, options)',
   }
   const out = await build({
     entryPoints: ['src/store/adminStore.js'], bundle: true, format: 'esm', write: false, logLevel: 'error',
@@ -119,4 +119,116 @@ test('changement de statut : email au bon moment, une seule fois, et jamais si l
   await updateOrderStatus('c1', 'in_production')
   assert.equal(store.getState().orders[0].status, 'in_production')
   assert.match(store.getState().notice, /email au client n’est pas parti/)
+})
+
+test('suivi : lien du transporteur, saisies refusées', async () => {
+  const out = await build({ entryPoints: ['src/lib/tracking.js'], bundle: true, format: 'esm', write: false, logLevel: 'error' })
+  const { buildTracking, CARRIERS } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`)
+  assert.deepEqual(buildTracking({ carrierId: 'colissimo', number: ' 6a 123 456 789 01 ' }).tracking, {
+    carrierId: 'colissimo', carrier: 'Colissimo', number: '6A12345678901',
+    url: 'https://www.laposte.fr/outils/suivre-vos-envois?code=6A12345678901',
+  })
+  assert.match(buildTracking({ carrierId: 'mondial-relay', number: '12345678' }, '34000').tracking.url, /numeroExpedition=12345678&codePostal=34000$/)
+  for (const c of CARRIERS.filter(c => c.url)) assert.ok(new URL(c.url('ABC123', '34000')).href.includes('ABC123'))
+  assert.match(buildTracking({ carrierId: '', number: '12345678' }).error, /transporteur/)
+  assert.match(buildTracking({ carrierId: 'dpd', number: '12' }).error, /Numéro/)
+  assert.match(buildTracking({ carrierId: 'dpd', number: '<b>123456' }).error, /Numéro/)
+  const other = { carrierId: 'other', number: '123456789', otherName: 'DHL' }
+  assert.equal(buildTracking(other).tracking.url, null)
+  assert.match(buildTracking({ ...other, otherUrl: 'javascript:alert(1)' }).error, /https/)
+  assert.match(buildTracking({ ...other, otherName: ' ' }).error, /nom/)
+})
+
+test('expédition : suivi enregistré avec le statut, puis corrigé et renvoyé', async () => {
+  const store = await adminStore()
+  const saved = []
+  const mails = []
+  let saveError = null
+  globalThis.fakeAdmin = {
+    save: values => { saved.push(values); return { error: saveError } },
+    email: (id, type, options) => { mails.push([type, options?.resend === true]) },
+  }
+  store.setState({ orders: [{ id: 'c1', customer_name: 'Léa', status: 'in_production', production_stage: 'ready', status_history: [] }], notice: null })
+  const { requestStatus, shipOrder } = store.getState()
+  const order = () => store.getState().orders[0]
+
+  // « Expédiée » ouvre la fenêtre sans rien enregistrer
+  requestStatus('c1', 'shipped')
+  assert.equal(store.getState().shippingId, 'c1')
+  assert.equal(saved.length, 0)
+
+  const first = { carrier: 'DPD', number: 'AAA111' }
+  const fixed = { carrier: 'DPD', number: 'BBB222' }
+  await shipOrder('c1', { tracking: first, notify: true })
+  assert.equal(order().status, 'shipped')
+  assert.deepEqual([saved[0].status, saved[0].tracking], ['shipped', first])
+  await shipOrder('c1', { tracking: fixed, notify: true })
+  assert.deepEqual(saved[1], { tracking: fixed })
+  assert.equal(order().status_history.length, 1)
+  await shipOrder('c1', { tracking: first, notify: false })
+  assert.deepEqual(mails, [['shipped', false], ['shipped', true]])
+
+  saveError = { message: 'réseau' }
+  await shipOrder('c1', { tracking: fixed, notify: true })
+  assert.deepEqual(order().tracking, first)
+  assert.match(store.getState().notice, /suivi n’a pas été enregistré/)
+  assert.equal(mails.length, 2)
+})
+
+test('email d’expédition : suivi de la commande, un seul envoi, renvoi réservé à l’administrateur', async () => {
+  const sent = []
+  const logs = []
+  const order = {
+    id: '12345678-aaaa', customer_name: 'Léa Martin', customer_email: 'lea@exemple.fr', price_ttc: 89,
+    tracking: { carrier: 'Colis <b>', number: '6A123', url: 'https://exemple.fr/suivi?a=1&b=2' },
+  }
+  const query = table => {
+    const q = {
+      select: () => q, eq: () => q,
+      limit: async () => ({ data: logs.slice(0, 1) }),
+      single: async () => ({ data: order }),
+      maybeSingle: async () => ({ data: { user_id: 'u1' } }),
+      insert: async row => { if (table === 'email_logs') logs.push(row) },
+    }
+    return q
+  }
+  globalThis.fakeEmail = {
+    supabase: { from: query, auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) } },
+    send: async mail => { sent.push(mail); return { data: { id: 'r1' } } },
+  }
+  let handler
+  globalThis.Deno = { env: { get: k => (k === 'SUPABASE_SERVICE_ROLE_KEY' ? 'cle-service' : '') }, serve: h => { handler = h } }
+  const out = await build({
+    entryPoints: ['supabase/functions/send-order-email/index.ts'], bundle: true, format: 'esm', write: false, logLevel: 'error',
+    plugins: [{
+      name: 'faux-services',
+      setup(b) {
+        b.onResolve({ filter: /^(https:|npm:)/ }, a => ({ path: a.path, namespace: 'faux' }))
+        b.onLoad({ filter: /.*/, namespace: 'faux' }, () => ({
+          contents: 'export const createClient = () => globalThis.fakeEmail.supabase; export class Resend { emails = { send: m => globalThis.fakeEmail.send(m) } }',
+        }))
+      },
+    }],
+  })
+  await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`)
+  const call = async (token, body) => (await handler(new Request('http://x', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ orderId: order.id, type: 'shipped', ...body }),
+  }))).json()
+
+  assert.equal((await call('jeton-admin')).success, true)
+  assert.match(sent[0].html, /6A123/)
+  assert.ok(sent[0].html.includes('href="https://exemple.fr/suivi?a=1&amp;b=2"'))
+  assert.ok(sent[0].html.includes('Colis &lt;b&gt;') && !sent[0].html.includes('Colis <b>'))
+  assert.equal((await call('jeton-admin')).skipped, true)
+  assert.equal((await call('cle-service', { resend: true })).skipped, true)
+  assert.equal((await call('jeton-admin', { resend: true })).success, true)
+  assert.equal((await call('jeton-admin')).skipped, true) // deux envois déjà notés : toujours pas de doublon
+  assert.equal(sent.length, 2)
+  // Sans suivi, ou avec un lien douteux : pas de bouton
+  order.tracking = { carrier: 'X', number: '1', url: 'javascript:alert(1)' }
+  await call('jeton-admin', { resend: true })
+  assert.ok(!sent[2].html.includes('javascript:') && !sent[2].html.includes('Suivre mon colis'))
+  order.tracking = null
+  await call('jeton-admin', { resend: true })
+  assert.ok(!sent[3].html.includes('undefined'))
 })

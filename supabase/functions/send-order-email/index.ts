@@ -38,12 +38,13 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   // Seuls les fonctions serveur et les administrateurs connectés peuvent envoyer un email
-  if (!(await callerRole(req, supabase, SERVICE_KEY))) {
+  const role = await callerRole(req, supabase, SERVICE_KEY)
+  if (!role) {
     return Response.json({ error: 'Accès refusé' }, { status: 401, headers: corsHeaders })
   }
 
   try {
-    const { orderId, type, extraData = {} } = await req.json()
+    const { orderId, type, resend: again = false, extraData = {} } = await req.json()
 
     if (!orderId || !EMAIL_TYPES.includes(type)) {
       return Response.json({ error: 'orderId et type valide requis' }, { status: 400, headers: corsHeaders })
@@ -60,15 +61,15 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Commande introuvable' }, { status: 404, headers: corsHeaders })
     }
 
-    // Dédup
+    // Un seul email de chaque type par commande, sauf renvoi demandé par un administrateur (suivi corrigé)
     const { data: alreadySent } = await supabase
       .from('email_logs')
       .select('id')
       .eq('order_id', orderId)
       .eq('email_type', type)
-      .maybeSingle()
+      .limit(1)
 
-    if (alreadySent) {
+    if (alreadySent?.length && !(again === true && role === 'admin')) {
       return Response.json({ skipped: true }, { headers: corsHeaders })
     }
 
@@ -112,11 +113,12 @@ function buildEmail(type: string, order: any, extraData: any): { subject: string
   // Prénom en texte brut pour l'objet, échappé pour le corps HTML (un nom ne peut pas injecter de code)
   const firstNameText = (order.customer_name?.split(' ')[0] ?? 'Client').slice(0, 60)
   const firstName = escapeHtml(firstNameText)
-  const tracking = extraData?.tracking
+  // Suivi enregistré avec la commande : un renvoi depuis la page Emails le contient aussi
+  const tracking = order.tracking?.number
     ? {
-        carrier: escapeHtml(String(extraData.tracking.carrier ?? '').slice(0, 60)),
-        number: escapeHtml(String(extraData.tracking.number ?? '').slice(0, 60)),
-        url: safeUrl(extraData.tracking.url),
+        carrier: escapeHtml(String(order.tracking.carrier ?? '').slice(0, 60)),
+        number: escapeHtml(String(order.tracking.number).slice(0, 60)),
+        url: safeUrl(order.tracking.url),
       }
     : null
   const rewardCode = escapeHtml(String(extraData?.rewardCode ?? 'LUMI-XXXX').slice(0, 40))

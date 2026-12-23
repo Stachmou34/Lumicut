@@ -16,7 +16,7 @@ function StatusBadge({ status }) {
 
 export default function Orders() {
   const orders = useAdminStore(s => s.orders)
-  const updateOrderStatus = useAdminStore(s => s.updateOrderStatus)
+  const requestStatus = useAdminStore(s => s.requestStatus)
 
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [filterStatus, setFilterStatus]   = useState('all')
@@ -221,7 +221,7 @@ export default function Orders() {
 
                       <select
                         value={order.status}
-                        onChange={e => updateOrderStatus(order.id, e.target.value)}
+                        onChange={e => requestStatus(order.id, e.target.value)}
                         onClick={e => e.stopPropagation()}
                         className="px-2 py-1.5 text-xs bg-gray-800 border border-gray-700 text-gray-300 rounded-lg
                                    focus:outline-none focus:border-violet-500"

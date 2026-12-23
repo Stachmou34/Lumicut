@@ -502,8 +502,47 @@ export const useAdminStore = create((set, get) => ({
   notice: null,
   dismissNotice: () => set({ notice: null }),
 
-  // Changement de statut, d'où qu'il vienne (liste, fiche, production) : enregistré, puis annoncé au client par email
-  updateOrderStatus: async (id, status, productionStage = undefined) => {
+  // Commande dont la fenêtre d'expédition est ouverte (null : fermée)
+  shippingId: null,
+  openShipping: id => set({ shippingId: id }),
+  closeShipping: () => set({ shippingId: null }),
+
+  // Statut choisi dans la liste ou la fiche : « Expédiée » passe par la fenêtre d'expédition (numéro de suivi)
+  requestStatus: (id, status) => {
+    if (status === 'shipped') get().openShipping(id)
+    else get().updateOrderStatus(id, status)
+  },
+
+  // Expédition, ou suivi ajouté ou corrigé sur une commande déjà partie (son statut ne change pas).
+  // tracking : voir buildTracking (null : sans suivi) ; notify : prévenir le client par email.
+  shipOrder: async (id, { tracking, notify }) => {
+    const previous = get().orders.find(o => o.id === id)
+    if (!previous) return
+    if (previous.status !== 'shipped' && previous.status !== 'delivered') {
+      await get().updateOrderStatus(id, 'shipped', undefined, { tracking })
+      return
+    }
+    const patch = o => set(state => ({ orders: state.orders.map(x => (x.id === id ? { ...x, tracking: o.tracking } : x)) }))
+    patch({ tracking })
+    if (!supabase) return
+    const { error } = await supabase.from('orders').update({ tracking }).eq('id', id)
+    if (error) {
+      patch(previous)
+      set({ notice: `Commande de ${previous.customer_name} : le suivi n’a pas été enregistré (${error.message}).` })
+      return
+    }
+    if (!notify) return
+    try {
+      // Le client a déjà pu recevoir l'email d'expédition : renvoi demandé exprès, avec le nouveau suivi
+      await sendOrderEmail(id, 'shipped', { resend: true })
+    } catch (err) {
+      set({ notice: `Commande de ${previous.customer_name} : suivi enregistré, mais l’email au client n’est pas parti (${err.message}).` })
+    }
+  },
+
+  // Changement de statut, d'où qu'il vienne (liste, fiche, production) : enregistré, puis annoncé au client par email.
+  // extra : autres colonnes à enregistrer en même temps (suivi du colis)
+  updateOrderStatus: async (id, status, productionStage = undefined, extra = {}) => {
     const previous = get().orders.find(o => o.id === id)
     if (!previous) return
     // Mise à jour locale optimiste
@@ -513,6 +552,7 @@ export const useAdminStore = create((set, get) => ({
         const newEntry = { status, timestamp: new Date().toISOString() }
         return {
           ...order,
+          ...extra,
           status,
           production_stage: productionStage !== undefined ? productionStage : order.production_stage,
           status_history: [...(order.status_history ?? []), newEntry],
@@ -524,6 +564,7 @@ export const useAdminStore = create((set, get) => ({
     if (supabase) {
       const order = get().orders.find(o => o.id === id)
       const { error } = await supabase.from('orders').update({
+        ...extra,
         status,
         production_stage: productionStage !== undefined ? productionStage : order?.production_stage,
         status_history: order?.status_history ?? [],

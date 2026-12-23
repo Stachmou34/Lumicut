@@ -34,6 +34,7 @@ async function downloadCutFiles(orders, onProgress) {
 export default function KanbanBoard() {
   const orders = useAdminStore(s => s.orders)
   const moveOrderToKanbanColumn = useAdminStore(s => s.moveOrderToKanbanColumn)
+  const openShipping = useAdminStore(s => s.openShipping)
   const [draggingId, setDraggingId] = useState(null)
   const [overColumn, setOverColumn] = useState(null)
   const [selectedOrder, setSelectedOrder] = useState(null)
@@ -130,6 +131,7 @@ export default function KanbanBoard() {
                     order={order}
                     onDragStart={handleDragStart}
                     onClick={() => setSelectedOrder(order)}
+                    onShip={col.id === 'ready' ? () => openShipping(order.id) : null}
                   />
                 ))}
                 {colOrders.length === 0 && (

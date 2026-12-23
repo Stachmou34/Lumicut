@@ -1,8 +1,8 @@
 import { MATERIAL_LABELS, MOTIF_LABELS } from '../../store/adminStore'
 import { hasWhiteBack } from '../../lib/panelMaterials'
 
-// Carte d'une commande dans le kanban de production
-export default function KanbanCard({ order, onDragStart, onClick }) {
+// Carte d'une commande dans le kanban de production. onShip : bouton « Expédier » (commandes prêtes)
+export default function KanbanCard({ order, onDragStart, onClick, onShip }) {
   // Date limite = J+7 après la commande
   const deadline = new Date(order.created_at)
   deadline.setDate(deadline.getDate() + 7)
@@ -57,6 +57,15 @@ export default function KanbanCard({ order, onDragStart, onClick }) {
       <div className={`mt-2 text-xs ${isUrgent ? 'text-red-400' : 'text-gray-500'}`}>
         Deadline : {deadline.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
       </div>
+
+      {onShip && (
+        <button
+          onClick={e => { e.stopPropagation(); onShip() }}
+          className="mt-3 w-full px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium rounded-lg transition-colors"
+        >
+          Expédier
+        </button>
+      )}
     </div>
   )
 }

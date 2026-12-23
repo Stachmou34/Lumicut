@@ -32,6 +32,7 @@ create table if not exists orders (
   stripe_payment_id text,
   paid_at timestamptz,
   refunded_at timestamptz,
+  tracking jsonb,                 -- suivi du colis : { carrierId, carrier, number, url }
   notes text,
   status_history jsonb default '[]'::jsonb
 );
@@ -47,6 +48,7 @@ alter table orders add column if not exists paid_at timestamptz;
 alter table orders add column if not exists refunded_at timestamptz;
 alter table orders add column if not exists payment_intent_id text;
 alter table orders add column if not exists currency text default 'EUR';
+alter table orders add column if not exists tracking jsonb;
 -- Passage en caisse d'où vient la commande : un seul paiement par passage, même après des allers-retours
 alter table orders add column if not exists checkout_id uuid;
 -- Alerte de paiement à vérifier avant de produire (ex. montant encaissé différent du montant commandé)
