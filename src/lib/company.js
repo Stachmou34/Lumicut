@@ -8,6 +8,7 @@ export const COMPANY = {
   owner: null,          // nom et prénom suivis de « EI » (entreprise individuelle), ou dénomination de la société
   legalForm: null,      // ex. « Entrepreneur individuel », « SAS au capital de 1 000 € »
   address: null,        // adresse du siège
+  returnAddress: null,  // adresse où renvoyer un panneau (facultatif : sinon, celle du siège)
   phone: null,
   siret: null,
   register: null,       // ex. « RCS Montpellier 123 456 789 » ou « RNE 123 456 789 »

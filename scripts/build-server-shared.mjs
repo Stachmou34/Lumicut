@@ -13,7 +13,7 @@ const outfile = `${root}supabase/functions/_shared/lumicut.js`
 const banner = [
   '// Fichier généré par scripts/build-server-shared.mjs à partir de src/lib : ne pas modifier à la main.',
   '// Après un changement de prix, de format, de matériau, d\'éclairage ou de livraison :',
-  '// « npm run build:server », puis redéployer les fonctions qui l\'utilisent (create-order, ai-advisor).',
+  '// « npm run build:server », puis redéployer les fonctions qui l\'utilisent (voir MISE-EN-ROUTE.md).',
 ].join('\n')
 
 const result = await build({
@@ -34,7 +34,7 @@ if (process.argv.includes('--check')) {
   const current = (await readFile(outfile, 'utf8').catch(() => '')).replace(/\r\n/g, '\n')
   if (current !== code) {
     console.error('supabase/functions/_shared/lumicut.js n\'est plus à jour : lancez « npm run build:server »')
-    console.error('puis redéployez les fonctions serveur (create-order, ai-advisor).')
+    console.error('puis redéployez les fonctions serveur (voir MISE-EN-ROUTE.md).')
     process.exit(1)
   }
   console.log('Code partagé serveur à jour.')

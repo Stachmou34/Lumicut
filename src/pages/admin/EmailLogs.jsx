@@ -7,6 +7,8 @@ const TYPE_LABELS = {
   production:      { label: 'En production',  emoji: '⚡' },
   shipped:         { label: 'Expédié',        emoji: '📦' },
   review_request:  { label: 'Demande d\'avis', emoji: '⭐' },
+  withdrawal:       { label: 'Accusé de rétractation', emoji: '↩️' },
+  withdrawal_alert: { label: 'Alerte rétractation', emoji: '🔔' },
   referral_reward: { label: 'Parrainage',     emoji: '🎁' },
 }
 

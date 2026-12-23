@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useAdminStore, STATUS_CONFIG, MATERIAL_LABELS } from '../../store/adminStore'
 import OrderDetailModal from '../../components/admin/OrderDetailModal'
+import { openWithdrawals } from '../../lib/withdrawal'
 import { isPaidOrder, orderSize, CUSTOM_SIZE } from '../../lib/adminStats'
 
 // Badge de statut coloré
@@ -205,6 +206,7 @@ export default function Orders() {
                   {/* Statut */}
                   <td className="px-4 py-3">
                     <StatusBadge status={order.status} />
+                    {openWithdrawals(order).length > 0 && <div className="mt-1 text-xs text-red-300">Rétractation à traiter</div>}
                   </td>
 
                   {/* Actions */}

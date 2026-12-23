@@ -110,6 +110,11 @@ const MOCK_ORDERS = [
     price_ht: 49.17, price_ttc: 59,
     status: 'in_production', production_stage: 'cutting',
     stripe_payment_id: 'pi_mock_003', notes: '',
+    withdrawals: [{
+      id: 'demo-retractation', name: 'Emma Bernard', email: 'emma.bernard@gmail.com', receivedAt: '2026-04-15T18:20:00.000Z',
+      lines: [{ index: 0, quantity: 1, label: 'Cerf 40×20 cm', unitPrice: 59 }], status: 'in_production', deadline: null, late: false,
+      acknowledgedAt: '2026-04-15T18:20:04.000Z',
+    }],
     status_history: [
       { status: 'pending',       timestamp: '2026-04-15T09:12:00.000Z' },
       { status: 'paid',          timestamp: '2026-04-15T09:15:00.000Z' },
@@ -586,6 +591,35 @@ export const useAdminStore = create((set, get) => ({
       }
     }
   },
+
+  // Rétractation traitée (remboursée ou refusée) : l'alerte disparaît
+  closeWithdrawal: async (orderId, withdrawalId) => {
+    if (supabase) {
+      const { data, error } = await supabase.rpc('mark_withdrawal', { p_order_id: orderId, p_withdrawal_id: withdrawalId, p_step: 'handledAt' })
+      if (error || !data) {
+        set({ notice: `La rétractation n’a pas été marquée comme traitée (${error?.message ?? 'introuvable'}).` })
+        return
+      }
+    }
+    get().stampWithdrawal(orderId, withdrawalId, 'handledAt')
+  },
+
+  // Accusé de réception que le serveur n'avait pas pu envoyer
+  resendAcknowledgement: async (orderId, withdrawalId) => {
+    if (!supabase) return
+    try {
+      await sendOrderEmail(orderId, 'withdrawal', { extraData: { withdrawalId } })
+      get().stampWithdrawal(orderId, withdrawalId, 'acknowledgedAt')
+    } catch (err) {
+      set({ notice: `L’accusé de réception n’est pas parti (${err.message}).` })
+    }
+  },
+
+  stampWithdrawal: (orderId, withdrawalId, step) => set(state => ({
+    orders: state.orders.map(o => (o.id !== orderId ? o : {
+      ...o, withdrawals: o.withdrawals.map(w => (w.id === withdrawalId ? { ...w, [step]: new Date().toISOString() } : w)),
+    })),
+  })),
 
   updateOrderNotes: async (id, notes) => {
     // Mise à jour locale optimiste

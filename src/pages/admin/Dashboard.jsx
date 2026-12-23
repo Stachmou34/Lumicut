@@ -5,6 +5,7 @@ import {
 } from 'recharts'
 import { useAdminStore, MATERIAL_LABELS, MOTIF_LABELS } from '../../store/adminStore'
 import { dashboardKpis, revenuePerDay, isPaidOrder, orderSize, CUSTOM_SIZE } from '../../lib/adminStats'
+import { openWithdrawals } from '../../lib/withdrawal'
 import { missingCompanyInfo } from '../../lib/company'
 import KPICard from '../../components/admin/KPICard'
 
@@ -70,6 +71,7 @@ export default function Dashboard() {
   const caPerDay = revenuePerDay(orders, now)
 
   // ── Alertes ──
+  const toRefund = orders.filter(o => openWithdrawals(o).length > 0)
   const pendingOldCount = orders.filter(o => {
     if (o.status !== 'paid') return false
     const days = (new Date() - new Date(o.created_at)) / 86400000
@@ -84,6 +86,11 @@ export default function Dashboard() {
       </p>
 
       {/* Alertes */}
+      {toRefund.length > 0 && (
+        <div className="mb-4 bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl px-4 py-3 text-sm">
+          ⚠ Rétractation à traiter : {toRefund.map(o => o.customer_name).join(', ')} (fiche de la commande).
+        </div>
+      )}
       {missingCompanyInfo().length > 0 && (
         <div className="mb-4 bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl px-4 py-3 text-sm">
           ⚠ Textes légaux à compléter avant de vendre : {missingCompanyInfo().join(', ')}.

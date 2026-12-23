@@ -27,6 +27,10 @@ export default function PolitiqueConfidentialite() {
             enregistrons pas.
           </li>
           <li>
+            <Strong>Rétractation</Strong> : nom, email, panneaux concernés, date et heure de votre déclaration, gardés avec
+            la commande. Base légale : une obligation légale.
+          </li>
+          <li>
             <Strong>Demande d’avis</Strong> : un email après la livraison. Base légale : notre intérêt légitime à améliorer
             nos produits. Vous pouvez vous y opposer à tout moment par email.
           </li>

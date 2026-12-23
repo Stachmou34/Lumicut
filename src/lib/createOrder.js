@@ -14,7 +14,7 @@ function storage() {
 }
 
 // UUID v4 (crypto.randomUUID n'existe qu'en HTTPS ou sur localhost : repli sur getRandomValues)
-function newUuid() {
+export function newUuid() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   const b = crypto.getRandomValues(new Uint8Array(16))
   b[6] = (b[6] & 0x0f) | 0x40

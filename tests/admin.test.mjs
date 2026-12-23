@@ -177,6 +177,7 @@ test('expédition : suivi enregistré avec le statut, puis corrigé et renvoyé'
 
 test('email d’expédition : suivi de la commande, un seul envoi, renvoi réservé à l’administrateur', async () => {
   const sent = []
+  const marks = []
   const logs = []
   const order = {
     id: '12345678-aaaa', customer_name: 'Léa Martin', customer_email: 'lea@exemple.fr', price_ttc: 89,
@@ -193,7 +194,7 @@ test('email d’expédition : suivi de la commande, un seul envoi, renvoi réser
     return q
   }
   globalThis.fakeEmail = {
-    supabase: { from: query, auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) } },
+    supabase: { from: query, rpc: async (name, args) => { marks.push(args); return { data: true } }, auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) } },
     send: async mail => { sent.push(mail); return { data: { id: 'r1' } } },
   }
   let handler
@@ -239,4 +240,34 @@ test('email d’expédition : suivi de la commande, un seul envoi, renvoi réser
   await call('jeton-admin', { type: 'confirmation', resend: true })
   assert.match(sent[4].html, /Coq 60×30 cm : rétractation possible pendant 14 jours/)
   assert.match(sent[4].html, /Coq 70×30 cm : panneau personnalisé, pas de droit/)
+  assert.ok(sent[4].html.includes('https://lumicut.fr/retractation?commande=12345678'))
+
+  // Rétractation : contenu, date et heure dans l'accusé, puis accusé noté ; l'atelier est prévenu à part
+  const declaration = {
+    id: 'r1', name: 'Léa <i>', email: 'lea@exemple.fr', receivedAt: '2026-12-23T13:32:00Z', late: false, deadline: null,
+    lines: [{ index: 0, quantity: 1, label: 'Coq 60×30 cm', unitPrice: 89 }],
+  }
+  Object.assign(order, { status: 'paid', withdrawals: [declaration] })
+  sent.length = 0
+  const withdraw = (token, type, id = 'r1') => call(token, { type, extraData: { withdrawalId: id } })
+  assert.equal((await withdraw('cle-service', 'withdrawal')).success, true)
+  assert.equal(sent[0].to, 'lea@exemple.fr')
+  assert.match(sent[0].html, /1 × Coq 60×30 cm/)
+  assert.match(sent[0].html, /23 décembre 2026 à 14:32 \(heure de Paris\)/)
+  assert.match(sent[0].html, /rien à renvoyer/)
+  assert.match(sent[0].html, /au plus tard le 6 janvier 2027/)
+  assert.ok(sent[0].html.includes('Léa &lt;i&gt;'))
+  assert.deepEqual(marks, [{ p_order_id: order.id, p_withdrawal_id: 'r1', p_step: 'acknowledgedAt' }])
+  declaration.acknowledgedAt = '2026-12-23T13:32:05Z'
+  assert.equal((await withdraw('cle-service', 'withdrawal')).skipped, true)
+  assert.equal((await withdraw('cle-service', 'withdrawal_alert')).success, true)
+  assert.equal(sent[1].to, 'contact@lumicut.fr')
+  assert.match(sent[1].html, /arrêter la fabrication/)
+  assert.match(sent[1].html, /89\.00 €/)
+  Object.assign(order, { status: 'delivered' })
+  Object.assign(declaration, { late: true, deadline: '2026-12-01' })
+  await withdraw('jeton-admin', 'withdrawal')
+  assert.match(sent[2].html, /terminé le 1 décembre 2026/)
+  assert.ok(!sent[2].html.includes('Nous vous remboursons'))
+  assert.match((await withdraw('cle-service', 'withdrawal', 'inconnu')).error, /introuvable/)
 })

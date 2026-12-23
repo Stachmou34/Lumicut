@@ -49,6 +49,8 @@ alter table orders add column if not exists refunded_at timestamptz;
 alter table orders add column if not exists payment_intent_id text;
 alter table orders add column if not exists currency text default 'EUR';
 alter table orders add column if not exists tracking jsonb;
+-- Rétractations déclarées en ligne : [{ id, name, email, receivedAt, lines, status, deadline, late, acknowledgedAt, handledAt }]
+alter table orders add column if not exists withdrawals jsonb not null default '[]'::jsonb;
 -- Passage en caisse d'où vient la commande : un seul paiement par passage, même après des allers-retours
 alter table orders add column if not exists checkout_id uuid;
 -- Alerte de paiement à vérifier avant de produire (ex. montant encaissé différent du montant commandé)
@@ -129,7 +131,7 @@ create table if not exists referrals (
 create table if not exists email_logs (
   id          uuid primary key default gen_random_uuid(),
   order_id    uuid references orders(id) on delete set null,
-  email_type  text not null,   -- confirmation | production | shipped | review_request | referral_reward
+  email_type  text not null,   -- confirmation | production | shipped | review_request | referral_reward | withdrawal | withdrawal_alert
   recipient   text not null,
   resend_id   text,            -- ID Resend pour tracking
   status      text default 'sent',  -- sent | error
@@ -222,6 +224,43 @@ as $$
   returning o.*;
 $$;
 
+-- Ajoute une déclaration de rétractation à une commande payée. p_known : nombre de déclarations déjà lues par le
+-- serveur. Faux, sans rien enregistrer, si une autre est arrivée entre-temps ou si la commande a été annulée.
+create or replace function public.record_withdrawal(p_order_id uuid, p_entry jsonb, p_known int)
+returns boolean
+language sql
+as $$
+  with saved as (
+    update public.orders o
+       set withdrawals = o.withdrawals || jsonb_build_array(p_entry)
+     where o.id = p_order_id
+       and o.status in ('paid', 'in_production', 'shipped', 'delivered')
+       and jsonb_array_length(o.withdrawals) = p_known
+    returning 1
+  )
+  select exists (select 1 from saved);
+$$;
+
+-- Date une étape d'une déclaration : accusé de réception envoyé, ou dossier traité. Vrai si la déclaration existe.
+-- Depuis l'admin, les règles d'accès de la table orders s'appliquent (administrateurs seulement).
+create or replace function public.mark_withdrawal(p_order_id uuid, p_withdrawal_id text, p_step text)
+returns boolean
+language sql
+as $$
+  with saved as (
+    update public.orders o
+       set withdrawals = (
+         select jsonb_agg(case when w->>'id' = p_withdrawal_id then w || jsonb_build_object(p_step, now()) else w end order by n)
+           from jsonb_array_elements(o.withdrawals) with ordinality as t(w, n)
+       )
+     where o.id = p_order_id
+       and p_step in ('acknowledgedAt', 'handledAt')
+       and o.withdrawals @> jsonb_build_array(jsonb_build_object('id', p_withdrawal_id))
+    returning 1
+  )
+  select exists (select 1 from saved);
+$$;
+
 -- Compte un appel dans la fenêtre de temps en cours ; vrai tant que la limite n'est pas dépassée
 create or replace function public.hit_rate_limit(p_bucket text, p_limit int, p_window_seconds int)
 returns boolean
@@ -270,13 +309,18 @@ $$;
 
 -- Fonctions réservées au serveur (clé de service) : personne ne peut les appeler depuis le navigateur
 revoke all on function public.order_event(uuid, text, text[], text, text, text) from public, anon, authenticated;
+revoke all on function public.record_withdrawal(uuid, jsonb, int) from public, anon, authenticated;
 revoke all on function public.hit_rate_limit(text, int, int) from public, anon, authenticated;
 revoke all on function public.increment_motif_usage(text) from public, anon, authenticated;
 revoke all on function public.purge_abandoned_orders(int) from public, anon, authenticated;
 grant execute on function public.order_event(uuid, text, text[], text, text, text) to service_role;
+grant execute on function public.record_withdrawal(uuid, jsonb, int) to service_role;
 grant execute on function public.hit_rate_limit(text, int, int) to service_role;
 grant execute on function public.increment_motif_usage(text) to service_role;
 grant execute on function public.purge_abandoned_orders(int) to service_role;
+-- mark_withdrawal : serveur et administrateurs
+revoke all on function public.mark_withdrawal(uuid, text, text) from public, anon;
+grant execute on function public.mark_withdrawal(uuid, text, text) to authenticated, service_role;
 -- is_admin : seulement pour les personnes connectées
 revoke all on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated, service_role;

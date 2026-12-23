@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAdminStore, STATUS_CONFIG, MATERIAL_LABELS, MOTIF_LABELS } from '../../store/adminStore'
 import CutFilePanel from './CutFilePanel'
+import WithdrawalPanel from './WithdrawalPanel'
 import { lightingBomLines } from '../../lib/lighting/lightingCatalog'
 import { materialLabel } from '../../lib/materials'
 import { hasWhiteBack } from '../../lib/panelMaterials'
@@ -174,6 +175,8 @@ export default function OrderDetailModal({ order, onClose }) {
               ✉ Email client
             </button>
           </div>
+
+          <WithdrawalPanel order={order} />
 
           {/* Configuration du panneau */}
           <section>

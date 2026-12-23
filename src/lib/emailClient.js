@@ -5,7 +5,7 @@ import { callFunction } from './serverApi'
 // La fonction n'accepte que les administrateurs connectés (et les autres fonctions serveur).
 /**
  * @param {string} orderId
- * @param {'confirmation'|'production'|'shipped'|'review_request'|'referral_reward'} type
+ * @param {'confirmation'|'production'|'shipped'|'review_request'|'referral_reward'|'withdrawal'} type
  * @param {object} options — resend : envoyer même si le client a déjà reçu cet email ; extraData : données selon le type
  */
 export async function sendOrderEmail(orderId, type, { resend = false, extraData = {} } = {}) {

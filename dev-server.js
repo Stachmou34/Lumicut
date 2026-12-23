@@ -11,6 +11,7 @@ import { createOrUpdateOrder } from './supabase/functions/_shared/orderService.j
 import { supabaseOrderStore } from './supabase/functions/_shared/orderStore.js'
 import { handleStripeEvent } from './supabase/functions/_shared/stripeEvents.js'
 import { supabaseStripeStore } from './supabase/functions/_shared/stripeEventStore.js'
+import { findWithdrawable, confirmWithdrawal, supabaseWithdrawalStore } from './supabase/functions/_shared/withdrawalService.js'
 import { askAdvisor, AdvisorInputError } from './supabase/functions/_shared/advisor.js'
 
 const app  = express()
@@ -58,6 +59,23 @@ app.post('/functions/v1/stripe-webhook', express.raw({ type: 'application/json' 
 })
 
 app.use(express.json({ limit: '200kb' }))
+
+// Rétractation en ligne : enregistrée pour de vrai ; les emails, eux, sont seulement indiqués ici
+app.post('/functions/v1/withdraw-order', async (req, res) => {
+  if (!supabase) return res.status(500).json({ error: 'SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY manquants dans .env' })
+  const db = supabaseWithdrawalStore(supabase)
+  const notify = {
+    customer: async id => { console.log(`Rétractation de ${id} : accusé non envoyé en local`); return false },
+    shop: async id => { console.log(`Rétractation de ${id} : atelier non prévenu en local`); return false },
+  }
+  try {
+    res.json(req.body?.action === 'confirm' ? await confirmWithdrawal(req.body, { db, notify }) : await findWithdrawable(req.body, { db }))
+  } catch (err) {
+    if (err?.name === 'WithdrawalError') return res.status(err.code === 'not_found' ? 404 : 400).json({ error: err.message, code: err.code })
+    console.error(err)
+    res.status(500).json({ error: 'Le service ne répond pas pour le moment.' })
+  }
+})
 
 // Passage en caisse : même calcul de prix et mêmes contrôles que la fonction create-order
 app.post('/functions/v1/create-order', async (req, res) => {

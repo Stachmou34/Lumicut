@@ -94,6 +94,12 @@ npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-xxx
 npx supabase secrets set RESEND_API_KEY=re_xxx EMAIL_FROM="LumiCut <commandes@ton-domaine.fr>"
 ```
 
+```bash
+npx supabase secrets set SHOP_EMAIL=ta-boite@ton-domaine.fr
+```
+
+(`SHOP_EMAIL` : la boîte où tu veux être prévenu des rétractations. Sans elle : contact@lumicut.fr.)
+
 Déployer les six fonctions (toutes avec `--no-verify-jwt` : chacune vérifie elle-même qui l'appelle) :
 
 ```bash
@@ -116,6 +122,10 @@ npx supabase functions deploy send-order-email --no-verify-jwt
 npx supabase functions deploy send-review-requests --no-verify-jwt
 ```
 
+```bash
+npx supabase functions deploy withdraw-order --no-verify-jwt
+```
+
 L'ancienne fonction `generate-order-dxf` n'existe plus : son fichier était faux (dimensions divisées par dix, sans motif).
 Si tu l'avais déjà installée, supprime-la :
 
@@ -135,6 +145,7 @@ Ce que fait chacune :
 | `stripe-webhook` | Stripe seulement (signature vérifiée) | passe la commande « payée » si le montant reçu est le bon, gère échecs et remboursements |
 | `ai-advisor` | tout le monde (30 messages / heure / visiteur, 1 500 / jour au total) | conseiller IA, la clé reste sur le serveur |
 | `send-order-email` | le serveur et les administrateurs connectés | emails aux clients |
+| `withdraw-order` | tout le monde (limité à 20 essais / 10 min / visiteur) | rétractation en ligne : retrouve la commande, enregistre la déclaration, envoie l'accusé de réception et prévient l'atelier |
 | `send-review-requests` | la tâche planifiée seulement (clé de service) | demandes d'avis J+10 |
 
 ## 7. Brancher le webhook Stripe
@@ -157,7 +168,9 @@ npx supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_xxx
    - dans `/admin`, la commande « Payée — à produire » avec tous ses panneaux ;
    - l'email de confirmation (si Resend est configuré).
 4. Carte refusée : `4000 0000 0000 0002` → « Paiement refusé », le panier est conservé.
-5. Remboursement : depuis le paiement dans Stripe → la commande passe « Annulée / remboursée ».
+5. Rétractation : « Renoncer au contrat ici » en bas du site, avec le numéro et l'email de la commande de test
+   (un motif du catalogue en format S à XL) → accusé de réception par email, alerte dans l'admin.
+6. Remboursement : depuis le paiement dans Stripe → la commande passe « Annulée / remboursée ».
 
 En cas de souci : Supabase → **Edge Functions → (la fonction) → Logs**, et Stripe → Webhooks → l'endpoint → les tentatives.
 
@@ -167,6 +180,7 @@ En cas de souci : Supabase → **Edge Functions → (la fonction) → Logs**, et
   « à compléter » disparaissent des pages légales et l'alerte rouge du tableau de bord aussi.
 - Activer la purge des commandes jamais payées (fin de `supabase/schema.sql`) : la politique de confidentialité
   annonce 30 jours.
+- Relancer `npm run build:server` et redéployer `send-order-email` : l'adresse de retour figure dans l'accusé de rétractation.
 - Faire relire les CGV par un professionnel avant la première vente.
 
 ## 10. Passer en vrai paiement
@@ -195,8 +209,11 @@ le conseiller IA indiquent que la boutique n'est « pas encore reliée à son se
 
 ## Au quotidien
 
+- **Rétractation reçue** : alerte sur le tableau de bord. Arrêter la fabrication si le panneau n'est pas parti,
+  rembourser dans Stripe avant la date indiquée, puis « Marquer comme traitée » dans la fiche.
 - **Changer un prix** (format, matériau, option, livraison, rubans) : modifier `src/lib/…`, puis lancer
-  `npm run build:server` et redéployer `create-order` et `ai-advisor`. Le build du site refuse de partir tant
+  `npm run build:server` et redéployer `create-order` et `ai-advisor` (ou, pour les informations de la société,
+  `send-order-email`). Le build du site refuse de partir tant
   que la copie serveur n'est pas à jour (`npm run build` le vérifie).
 - **Tests** : `npm test` (prix, commandes, webhook, conseiller).
 - **Tâches planifiées** (purge nécessaire, voir étape 9 ; avis facultatif) : purge des commandes jamais payées après 30 jours et demandes d'avis,

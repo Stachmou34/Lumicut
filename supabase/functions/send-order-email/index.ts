@@ -7,7 +7,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2?target=deno
 import { Resend } from 'npm:resend@3'
 import { callerRole } from '../_shared/http.js'
 import { escapeHtml } from '../_shared/escapeHtml.js'
-import { isPersonalised, WITHDRAWAL_DAYS } from '../_shared/lumicut.js'
+import {
+  COMPANY, isPersonalised, panelLabel, refundAmount, refundDeadline, formatDay, formatDateTime, WITHDRAWAL_DAYS,
+} from '../_shared/lumicut.js'
 
 const resend   = new Resend(Deno.env.get('RESEND_API_KEY') ?? '')
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -17,7 +19,9 @@ const supabase = createClient(
   { auth: { persistSession: false } },
 )
 const FROM = Deno.env.get('EMAIL_FROM') ?? 'LumiCut <onboarding@resend.dev>'
-const EMAIL_TYPES = ['confirmation', 'production', 'shipped', 'review_request', 'referral_reward']
+const EMAIL_TYPES = ['confirmation', 'production', 'shipped', 'review_request', 'referral_reward', 'withdrawal', 'withdrawal_alert']
+// Boîte de l'atelier, prévenue des rétractations
+const SHOP_EMAIL = Deno.env.get('SHOP_EMAIL') || COMPANY.email
 
 // Lien de suivi colis : seulement une adresse web (jamais « javascript: » ou autre)
 function safeUrl(value: unknown): string | null {
@@ -62,7 +66,21 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Commande introuvable' }, { status: 404, headers: corsHeaders })
     }
 
-    // Un seul email de chaque type par commande, sauf renvoi demandé par un administrateur (suivi corrigé)
+    // Rétractation : l'email porte sur une déclaration (la dernière si elle n'est pas précisée)
+    const isWithdrawal = type === 'withdrawal' || type === 'withdrawal_alert'
+    const declarations = order.withdrawals ?? []
+    const withdrawal = isWithdrawal
+      ? (extraData?.withdrawalId ? declarations.find((w: any) => w.id === extraData.withdrawalId) : declarations.at(-1))
+      : null
+    if (isWithdrawal && !withdrawal) {
+      return Response.json({ error: 'Déclaration de rétractation introuvable' }, { status: 404, headers: corsHeaders })
+    }
+    // Une commande peut avoir plusieurs déclarations : le doublon se juge sur l'accusé de réception de chacune
+    if (type === 'withdrawal' && withdrawal.acknowledgedAt && role !== 'admin') {
+      return Response.json({ skipped: true }, { headers: corsHeaders })
+    }
+
+    // Un seul email de chaque autre type par commande, sauf renvoi demandé par un administrateur (suivi corrigé)
     const { data: alreadySent } = await supabase
       .from('email_logs')
       .select('id')
@@ -70,17 +88,18 @@ Deno.serve(async (req) => {
       .eq('email_type', type)
       .limit(1)
 
-    if (alreadySent?.length && !(again === true && role === 'admin')) {
+    if (!isWithdrawal && alreadySent?.length && !(again === true && role === 'admin')) {
       return Response.json({ skipped: true }, { headers: corsHeaders })
     }
 
     // Générer le contenu
-    const { subject, html } = buildEmail(type, order, extraData)
+    const { subject, html } = isWithdrawal ? withdrawalEmail(type, order, withdrawal) : buildEmail(type, order, extraData)
+    const recipient = type === 'withdrawal_alert' ? SHOP_EMAIL : order.customer_email
 
     // Envoyer via Resend
     const { data: sent, error: sendError } = await resend.emails.send({
       from:    FROM,
-      to:      order.customer_email,
+      to:      recipient,
       subject,
       html,
     })
@@ -91,10 +110,14 @@ Deno.serve(async (req) => {
     await supabase.from('email_logs').insert({
       order_id:   orderId,
       email_type: type,
-      recipient:  order.customer_email,
+      recipient,
       resend_id:  sent?.id ?? null,
       status:     'sent',
     })
+    if (type === 'withdrawal') {
+      const { error } = await supabase.rpc('mark_withdrawal', { p_order_id: orderId, p_withdrawal_id: withdrawal.id, p_step: 'acknowledgedAt' })
+      if (error) console.error('Accusé de réception envoyé mais non noté :', error.message)
+    }
 
     return Response.json({ success: true, id: sent?.id }, { headers: corsHeaders })
 
@@ -235,11 +258,54 @@ function buildEmail(type: string, order: any, extraData: any): { subject: string
   }
 }
 
+// Rétractation : accusé de réception du client (contenu, date et heure de sa déclaration), ou alerte de l'atelier
+function withdrawalEmail(type: string, order: any, w: any): { subject: string; html: string } {
+  const shortId = order.id.slice(0, 8).toUpperCase()
+  const shipped = ['shipped', 'delivered'].includes(order.status)
+  const receivedAt = `${formatDateTime(w.receivedAt)} (heure de Paris)`
+  const declaration = `
+    <div style="background:#f8fafc;border-left:4px solid #fbbf24;border-radius:8px;padding:16px 20px;margin:20px 0;color:#0f172a;font-size:14px;">
+      <p style="margin:0 0 8px;">Rétractation du contrat de vente portant sur :</p>
+      <ul style="margin:0 0 8px;padding-left:18px;">${w.lines.map((l: any) => `<li>${l.quantity} × ${escapeHtml(l.label)}</li>`).join('')}</ul>
+      <p style="margin:0;">Commande n° ${shortId}<br>Nom : ${escapeHtml(w.name)}<br>Email : ${escapeHtml(w.email)}<br>Reçue le ${receivedAt}</p>
+    </div>`
+  const p = (text: string) => `<p style="color:#475569;">${text}</p>`
+
+  if (type === 'withdrawal_alert') {
+    return {
+      subject: `Rétractation reçue, commande #${shortId}`,
+      html: layout('Rétractation reçue', `
+        ${declaration}
+        ${w.late ? p(`Reçue après la fin du délai (${formatDay(w.deadline)}) : vérifier la date de réception du colis.`) : ''}
+        ${shipped ? '' : p('<strong>La commande n’est pas encore partie : arrêter la fabrication de ces panneaux.</strong>')}
+        ${p(`À rembourser dans Stripe : ${refundAmount(order, w).toFixed(2)} €, au plus tard le ${formatDay(refundDeadline(w))}. Détail dans l’admin, fiche de la commande.`)}
+      `),
+    }
+  }
+
+  const address = COMPANY.returnAddress ?? COMPANY.address
+  const next = w.late
+    ? p(`D’après notre suivi, le délai de rétractation s’est terminé le ${formatDay(w.deadline)}. Nous vérifions la date de réception de votre colis et vous répondons par email. Ne renvoyez rien avant notre réponse.`)
+    : `${shipped
+        ? p(`Renvoyez les panneaux complets et bien protégés dans les ${WITHDRAWAL_DAYS} jours, au plus tard le ${formatDay(refundDeadline(w))}, ${address ? `à : <strong>${escapeHtml(address)}</strong>` : 'à l’adresse que nous vous envoyons par email'}. Les frais de renvoi sont à votre charge.`)
+        : p('Votre commande n’est pas encore partie : vous n’avez rien à renvoyer.')}
+      ${p(`Nous vous remboursons au plus tard le ${formatDay(refundDeadline(w))}, par le même moyen de paiement.${shipped ? ' Nous pouvons attendre d’avoir reçu les panneaux ou une preuve de leur envoi.' : ''}`)}`
+  return {
+    subject: `Accusé de réception de votre rétractation, commande #${shortId}`,
+    html: layout('Nous avons reçu votre rétractation', `
+      ${p('Cet email accuse réception de votre déclaration. Conservez-le.')}
+      ${declaration}
+      ${next}
+      ${p('Une question ? Écrivez à contact@lumicut.fr.')}
+    `),
+  }
+}
+
 // Droits du client, rappelés dans la confirmation : rétractation panneau par panneau, garanties légales
 function rightsNotice(order: any): string {
   const items = Array.isArray(order.items) ? order.items : []
   const lines = items.map((item: any) => {
-    const name = escapeHtml(`${item.motifName ?? 'Panneau'} ${item.width}×${item.height} cm`)
+    const name = escapeHtml(panelLabel(item))
     return `<li>${name} : ${isPersonalised(item.design)
       ? 'panneau personnalisé, pas de droit de rétractation (article L221-28, 3° du Code de la consommation)'
       : `rétractation possible pendant ${WITHDRAWAL_DAYS} jours après la réception`}</li>`
@@ -248,7 +314,7 @@ function rightsNotice(order: any): string {
     <div style="font-size:13px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:16px;margin-top:24px;">
       <p style="font-weight:700;color:#0f172a;margin:0 0 8px;">Vos droits</p>
       ${lines ? `<ul style="margin:0 0 8px;padding-left:18px;">${lines}</ul>` : ''}
-      <p style="margin:0 0 8px;">Pour vous rétracter, écrivez à contact@lumicut.fr avant la fin du délai, ou utilisez <a href="https://lumicut.fr/retractation">lumicut.fr/retractation</a>. Vous renvoyez le panneau à vos frais dans les 14 jours ; le prix et la livraison standard vous sont remboursés.</p>
+      <p style="margin:0 0 8px;">Pour vous rétracter avant la fin du délai : <a href="https://lumicut.fr/retractation?commande=${order.id.slice(0, 8).toUpperCase()}">renoncer au contrat ici</a>, ou écrivez à contact@lumicut.fr. Vous renvoyez le panneau à vos frais dans les 14 jours ; le prix et la livraison standard vous sont remboursés.</p>
       <p style="margin:0;">Tous les panneaux sont couverts par la garantie légale de conformité (2 ans après la livraison) et par la garantie des vices cachés. Conditions complètes : <a href="https://lumicut.fr/cgv">lumicut.fr/cgv</a>.</p>
     </div>`
 }

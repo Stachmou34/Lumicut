@@ -229,7 +229,7 @@ Légende : 🔁 déjà dans `docs/AUDIT.md`, toujours ouvert · 🆕 trouvé pen
 - ~~« 4.9/5 clients satisfaits » sans aucun avis collecté.~~ Retiré.
 - ~~« Satisfait ou remboursé » et « Retour 30 jours ».~~ Retirés de l'accueil et du pied de page.
 
-**31. 🔁 Mentions légales, CGV et confidentialité incomplètes** (textes réécrits le 23/12 ; restent les informations du vendeur dans `src/lib/company.js`, la fonction de rétractation en ligne et une relecture par un professionnel)
+**31. 🔁 Mentions légales, CGV et confidentialité incomplètes** (textes réécrits le 23/12 ; rétractation en ligne ajoutée ; restent les informations du vendeur dans `src/lib/company.js` et une relecture par un professionnel)
 - Mentions légales : responsable, adresse, SIRET, TVA.
 - CGV : garantie légale de conformité de 2 ans, médiateur de la consommation.
 - Confidentialité : sous-traitants manquants (Anthropic, Resend, Iconify, Google Fonts, hébergeur), et polices chargées depuis les serveurs de Google.

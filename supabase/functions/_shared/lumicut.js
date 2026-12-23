@@ -1,6 +1,6 @@
 // Fichier généré par scripts/build-server-shared.mjs à partir de src/lib : ne pas modifier à la main.
 // Après un changement de prix, de format, de matériau, d'éclairage ou de livraison :
-// « npm run build:server », puis redéployer les fonctions qui l'utilisent (create-order, ai-advisor).
+// « npm run build:server », puis redéployer les fonctions qui l'utilisent (voir MISE-EN-ROUTE.md).
 
 // src/lib/lighting/colorTemperature.js
 var clamp255 = (v) => Math.max(0, Math.min(255, Math.round(v)));
@@ -519,6 +519,109 @@ function isPersonalised(design) {
   if (!design) return false;
   return design.sizePreset === "custom" || design.showText === true && (filled(design.textContent) || filled(design.textSecondary)) || filled(design.engraving) || design.motifId === "ai-generated" || design.motifId === "generated";
 }
+function panelLabel(item) {
+  return `${item.motifName ?? "Panneau"} ${item.width}\xD7${item.height} cm`;
+}
+function withdrawalLines(order) {
+  const withdrawn = {};
+  for (const w of order.withdrawals ?? []) {
+    for (const l of w.lines) withdrawn[l.index] = (withdrawn[l.index] ?? 0) + l.quantity;
+  }
+  return (order.items ?? []).map((item, index) => {
+    const quantity = item.quantity ?? 1;
+    return {
+      index,
+      label: panelLabel(item),
+      quantity,
+      unitPrice: Number(item.unitPrice ?? 0),
+      personalised: isPersonalised(item.design),
+      remaining: quantity - (withdrawn[index] ?? 0)
+    };
+  });
+}
+function refundAmount(order, withdrawal) {
+  const panels = withdrawal.lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+  const isLast = order.withdrawals?.at(-1)?.id === withdrawal.id;
+  const everything = isLast && withdrawalLines(order).every((l) => l.remaining === 0);
+  return Math.round((panels + (everything ? Number(order.shipping_cost ?? 0) : 0)) * 100) / 100;
+}
+var DAY_MS = 864e5;
+var addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+function parisDay(date) {
+  return new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(date));
+}
+function formatDay(day) {
+  return (/* @__PURE__ */ new Date(`${day}T12:00:00Z`)).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+}
+function formatDateTime(date) {
+  return new Date(date).toLocaleString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Paris"
+  });
+}
+function easter(year) {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const g = Math.floor((8 * b + 13) / 25);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return `${year}-${String(Math.floor(n / 31)).padStart(2, "0")}-${String(n % 31 + 1).padStart(2, "0")}`;
+}
+var FIXED_HOLIDAYS = ["01-01", "05-01", "05-08", "07-14", "08-15", "11-01", "11-11", "12-25"];
+function isWorkingDay(day) {
+  const weekday = (/* @__PURE__ */ new Date(`${day}T00:00:00Z`)).getUTCDay();
+  if (weekday === 0 || weekday === 6 || FIXED_HOLIDAYS.includes(day.slice(5))) return false;
+  const sunday = easter(Number(day.slice(0, 4)));
+  return ![1, 39, 50].some((n) => addDays(sunday, n) === day);
+}
+function withdrawalDeadline(order) {
+  const delivered = (order.status_history ?? []).filter((h) => h.status === "delivered").at(-1);
+  if (order.status !== "delivered" || !delivered) return null;
+  let day = addDays(parisDay(delivered.timestamp), WITHDRAWAL_DAYS);
+  while (!isWorkingDay(day)) day = addDays(day, 1);
+  return day;
+}
+function refundDeadline(withdrawal) {
+  return addDays(parisDay(withdrawal.receivedAt), WITHDRAWAL_DAYS);
+}
+
+// src/lib/company.js
+var COMPANY = {
+  brand: "LumiCut",
+  site: "lumicut.fr",
+  email: "contact@lumicut.fr",
+  owner: null,
+  // nom et prénom suivis de « EI » (entreprise individuelle), ou dénomination de la société
+  legalForm: null,
+  // ex. « Entrepreneur individuel », « SAS au capital de 1 000 € »
+  address: null,
+  // adresse du siège
+  returnAddress: null,
+  // adresse où renvoyer un panneau (facultatif : sinon, celle du siège)
+  phone: null,
+  siret: null,
+  register: null,
+  // ex. « RCS Montpellier 123 456 789 » ou « RNE 123 456 789 »
+  vatNumber: null,
+  // TVA intracommunautaire (« FR… »)
+  director: null,
+  // directeur de la publication : une personne, pas une fonction
+  repId: null,
+  // identifiant unique REP (« FR… ») : emballages et équipements électriques
+  mediatorName: null,
+  // médiateur de la consommation choisi par le vendeur
+  mediatorAddress: null,
+  mediatorSite: null
+};
 
 // src/lib/advisorPrompt.js
 var LIGHTING_OPTIONS = LIGHT_MODELS.map((m) => `${m.id} (${m.name}${m.hue ? `, +${lightingFor({ lightModel: m.id, width: 60, height: 30 }).price.toFixed(2).replace(".", ",")} \u20AC en format M` : ", incluse, blanc seulement"})`).join(", ");
@@ -536,15 +639,24 @@ Quand tu fais une recommandation pr\xE9cise, ajoute sur une ligne s\xE9par\xE9e 
 CONFIG:{"sizePreset":"M","material":"acrylic-black","motifId":"arbre-de-vie","lightModel":"standard","ledPreset":"warm"}`;
 export {
   ADVISOR_SYSTEM,
+  COMPANY,
   COUNTRIES,
   MAX_ITEMS,
   MAX_QUANTITY,
   OrderError,
   VAT_RATE,
   WITHDRAWAL_DAYS,
+  formatDateTime,
+  formatDay,
   isPersonalised,
   motifDrawing,
   panelFromDesign,
+  panelLabel,
+  parisDay,
   quoteOrder,
+  refundAmount,
+  refundDeadline,
+  withdrawalDeadline,
+  withdrawalLines,
   workshopItem
 };
