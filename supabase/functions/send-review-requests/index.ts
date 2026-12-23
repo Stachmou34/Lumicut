@@ -5,6 +5,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2?target=deno'
 import { sameSecret } from '../_shared/http.js'
+import { ordersToReview } from '../_shared/reviewRequests.js'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_KEY  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -17,34 +18,24 @@ Deno.serve(async (req) => {
   }
 
   try {
-    // Commandes livrées depuis 10 jours sans demande d'avis encore envoyée
-    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString()
-
     const { data: orders, error } = await supabase
       .from('orders')
-      .select('id, customer_email')
+      .select('id, status, status_history')
       .eq('status', 'delivered')
-      .lte('updated_at', tenDaysAgo)
-
     if (error) throw error
 
-    if (!orders?.length) {
-      return Response.json({ sent: 0, message: 'Aucune commande éligible' })
-    }
-
-    // Filtrer celles qui n'ont pas encore reçu la demande d'avis
-    const { data: alreadySent } = await supabase
+    const { data: alreadySent, error: logsError } = await supabase
       .from('email_logs')
       .select('order_id')
       .eq('email_type', 'review_request')
-      .in('order_id', orders.map(o => o.id))
+    if (logsError) throw logsError
 
-    const sentIds = new Set((alreadySent ?? []).map((r: any) => r.order_id))
-    const eligible = orders.filter(o => !sentIds.has(o.id))
+    // Livrées depuis 10 jours, sans demande déjà envoyée
+    const eligible = ordersToReview(orders ?? [], (alreadySent ?? []).map((r: any) => r.order_id))
 
     let sent = 0
     for (const order of eligible) {
-      await fetch(`${SUPABASE_URL}/functions/v1/send-order-email`, {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/send-order-email`, {
         method:  'POST',
         headers: {
           'Content-Type':  'application/json',
@@ -52,11 +43,12 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({ orderId: order.id, type: 'review_request' }),
       })
-      sent++
+      if (res.ok) sent++
+      else console.error(`Demande d'avis non envoyée (${order.id}) : ${res.status}`)
     }
 
-    console.log(`Demandes d'avis envoyées : ${sent}/${orders.length}`)
-    return Response.json({ sent, total: orders.length })
+    console.log(`Demandes d'avis envoyées : ${sent}/${eligible.length}`)
+    return Response.json({ sent, total: eligible.length })
 
   } catch (err) {
     console.error('send-review-requests error:', err)

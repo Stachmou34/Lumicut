@@ -17,6 +17,11 @@ export default function EmailLogs() {
   const [filter, setFilter]   = useState('all')
 
   async function load() {
+    // Mode démo (sans Supabase) : aucun email à lister
+    if (!supabase) {
+      setLoading(false)
+      return
+    }
     setLoading(true)
     const { data } = await supabase
       .from('email_logs')

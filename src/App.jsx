@@ -11,6 +11,7 @@ import MentionsLegales from './pages/MentionsLegales'
 import PolitiqueConfidentialite from './pages/PolitiqueConfidentialite'
 import Credits from './pages/Credits'
 import GuidePose from './pages/GuidePose'
+import NotFound from './pages/NotFound'
 import CookieBanner from './components/shared/CookieBanner'
 // Administration
 import AdminLayout from './components/admin/AdminLayout'
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="analytics" element={<Analytics />} />
         <Route path="emails" element={<EmailLogs />} />
       </Route>
+      <Route path="*" element={<NotFound />} />
     </Routes>
     </>
   )

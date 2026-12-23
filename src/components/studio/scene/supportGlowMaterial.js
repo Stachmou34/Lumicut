@@ -116,6 +116,8 @@ const fragmentShader = /* glsl */ `
         e += colorAt(0.5 * (uSegF[k].x + uSegF[k].y)) * b * uL;
       }
     }
+    // La lumière du ruban porte plus loin que la surface dessinée : elle s'éteint en douceur avant son bord
+    e *= 1.0 - smoothstep(0.4 * uMargin, uMargin, length(max(abs(p) - uHalf, vec2(0.0))));
     // Luminance du support : réflectance × éclairement / π ; alpha = part de la pièce visible
     gl_FragColor = vec4(uAlbedo * e * 0.3183098862, mix(1.0, roomVisibility(p), uShade));
     #include <tonemapping_fragment>
@@ -140,7 +142,7 @@ export function createSupportGlowMaterial() {
       uColors: { value: Array.from({ length: GLOW_COLORS }, () => new THREE.Color(1, 1, 1)) },
       uDepth: { value: 0.05 },
       uShade: { value: 1 },
-      uMargin: { value: 0.15 },
+      uMargin: { value: 0.35 },
       uBounce: { value: null },
       uBounceTiles: { value: 0 },
       uBounceEdge: { value: new THREE.Vector2(0.01, 0.01) },

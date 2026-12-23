@@ -199,8 +199,8 @@ function buildEmail(type: string, order: any, extraData: any): { subject: string
         html: layout(`Votre avis compte ! ⭐`, `
           <p style="font-size:16px;color:#475569;">Bonjour ${firstName}, vous avez reçu votre panneau LumiCut. On espère qu'il illumine votre espace !</p>
           <div style="text-align:center;margin:28px 0;">
-            <a href="https://lumicut.fr/review?order=${order.id}" style="background:#fbbf24;color:#000;font-weight:700;font-size:15px;padding:14px 32px;border-radius:9999px;text-decoration:none;display:inline-block;">
-              Laisser un avis (2 min) →
+            <a href="mailto:contact@lumicut.fr?subject=${encodeURIComponent(`Mon avis, commande #${shortId}`)}" style="background:#fbbf24;color:#000;font-weight:700;font-size:15px;padding:14px 32px;border-radius:9999px;text-decoration:none;display:inline-block;">
+              Donner mon avis par email →
             </a>
           </div>
           <p style="color:#94a3b8;font-size:13px;text-align:center;">Votre avis aide d'autres personnes à créer leur panneau parfait. Merci 🙏</p>

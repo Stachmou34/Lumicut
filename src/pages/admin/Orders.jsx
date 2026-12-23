@@ -1,13 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useAdminStore, STATUS_CONFIG, MATERIAL_LABELS } from '../../store/adminStore'
 import OrderDetailModal from '../../components/admin/OrderDetailModal'
-import { sendOrderEmail } from '../../lib/emailClient'
-
-// Map statut → type d'email à envoyer
-const EMAIL_TRIGGERS = {
-  production: 'production',
-  shipped:    'shipped',
-}
+import { isPaidOrder, orderSize, CUSTOM_SIZE } from '../../lib/adminStats'
 
 // Badge de statut coloré
 function StatusBadge({ status }) {
@@ -35,7 +29,7 @@ export default function Orders() {
   const filtered = useMemo(() => {
     return orders.filter(o => {
       if (filterStatus !== 'all' && o.status !== filterStatus) return false
-      if (filterSize !== 'all' && o.config?.size !== filterSize) return false
+      if (filterSize !== 'all' && orderSize(o.config) !== filterSize) return false
       if (dateFrom && o.created_at < dateFrom) return false
       if (dateTo   && o.created_at > dateTo + 'T23:59:59') return false
       if (search) {
@@ -51,7 +45,7 @@ export default function Orders() {
   }, [orders, filterStatus, filterSize, dateFrom, dateTo, search])
 
   const totalCA = filtered
-    .filter(o => o.status !== 'cancelled')
+    .filter(isPaidOrder)
     .reduce((s, o) => s + (o.price_ttc ?? 0), 0)
 
   return (
@@ -96,7 +90,7 @@ export default function Orders() {
                      focus:outline-none focus:border-violet-500"
         >
           <option value="all">Toutes les tailles</option>
-          {['S', 'M', 'L', 'XL'].map(s => (
+          {['S', 'M', 'L', 'XL', CUSTOM_SIZE].map(s => (
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
@@ -227,17 +221,7 @@ export default function Orders() {
 
                       <select
                         value={order.status}
-                        onChange={async e => {
-                          const newStatus = e.target.value
-                          updateOrderStatus(order.id, newStatus)
-                          // Déclencher l'email correspondant si applicable
-                          const emailType = EMAIL_TRIGGERS[newStatus]
-                          if (emailType) {
-                            sendOrderEmail(order.id, emailType).catch(err =>
-                              console.warn('Email non envoyé (Edge Function non déployée) :', err.message)
-                            )
-                          }
-                        }}
+                        onChange={e => updateOrderStatus(order.id, e.target.value)}
                         onClick={e => e.stopPropagation()}
                         className="px-2 py-1.5 text-xs bg-gray-800 border border-gray-700 text-gray-300 rounded-lg
                                    focus:outline-none focus:border-violet-500"

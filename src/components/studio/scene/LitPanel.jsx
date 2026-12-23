@@ -18,8 +18,8 @@ export const STANDOFF_GAP = 0.03
 const LAYERS = 7
 // Couleurs suivies le long du ruban : un dégradé Philips Hue se déroule du départ à la fin du ruban
 const SAMPLES = GLOW_COLORS
-// Marge autour du panneau couverte par la lumière calculée sur le support (m), au-delà du halo direct
-const GLOW_MARGIN = 0.15
+// Marge autour du panneau couverte par la lumière calculée sur le support (m) ; le shader l'éteint en douceur vers le bord
+const GLOW_MARGIN = 0.35
 // Revêtement du dos blanc : légèrement décollé des surfaces qu'il couvre (m), sans scintiller avec elles
 const LINING_OFFSET = 0.0001
 // Ruban (silicone blanc) : part de la lumière qu'il renvoie, pour le calcul des rebonds (hypothèse de l'étude)

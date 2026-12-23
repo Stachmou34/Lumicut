@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabaseClient'
+import { sendOrderEmail } from '../lib/emailClient'
 
 // Connexion admin : comptes Supabase Auth, avec une ligne dans la table admins (règles d'accès de la base).
 // En développement sans Supabase configuré : mode démo sur données fictives (jamais dans le site en ligne).
@@ -15,6 +16,9 @@ export const STATUS_CONFIG = {
   delivered:     { label: 'Livrée',                  badge: 'bg-green-500/20 text-green-300 border border-green-500/30' },
   cancelled:     { label: 'Annulée / remboursée',    badge: 'bg-red-500/20 text-red-300 border border-red-500/30' },
 }
+
+// Email envoyé au client quand sa commande passe à ce statut (une seule fois par commande : le serveur y veille)
+const STATUS_EMAILS = { in_production: 'production', shipped: 'shipped' }
 
 // Colonnes Kanban de production
 export const KANBAN_COLUMNS = [
@@ -494,7 +498,14 @@ export const useAdminStore = create((set, get) => ({
     set({ orders: data ?? [], isLoading: false })
   },
 
+  // Message à montrer dans l'admin (statut non enregistré, email non parti) ; null : rien à signaler
+  notice: null,
+  dismissNotice: () => set({ notice: null }),
+
+  // Changement de statut, d'où qu'il vienne (liste, fiche, production) : enregistré, puis annoncé au client par email
   updateOrderStatus: async (id, status, productionStage = undefined) => {
+    const previous = get().orders.find(o => o.id === id)
+    if (!previous) return
     // Mise à jour locale optimiste
     set(state => ({
       orders: state.orders.map(order => {
@@ -512,11 +523,26 @@ export const useAdminStore = create((set, get) => ({
     // Sync Supabase
     if (supabase) {
       const order = get().orders.find(o => o.id === id)
-      await supabase.from('orders').update({
+      const { error } = await supabase.from('orders').update({
         status,
         production_stage: productionStage !== undefined ? productionStage : order?.production_stage,
         status_history: order?.status_history ?? [],
       }).eq('id', id)
+      if (error) {
+        set(state => ({
+          orders: state.orders.map(o => (o.id === id ? previous : o)),
+          notice: `Commande de ${previous.customer_name} : le nouveau statut n’a pas été enregistré (${error.message}).`,
+        }))
+        return
+      }
+      const email = STATUS_EMAILS[status]
+      if (email && status !== previous.status) {
+        try {
+          await sendOrderEmail(id, email)
+        } catch (err) {
+          set({ notice: `Commande de ${previous.customer_name} : statut enregistré, mais l’email au client n’est pas parti (${err.message}).` })
+        }
+      }
     }
   },
 

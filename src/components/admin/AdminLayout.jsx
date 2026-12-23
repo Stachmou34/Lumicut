@@ -22,6 +22,8 @@ export default function AdminLayout() {
   const initAuth        = useAdminStore(s => s.initAuth)
   const loadOrders      = useAdminStore(s => s.loadOrders)
   const logout          = useAdminStore(s => s.logout)
+  const notice          = useAdminStore(s => s.notice)
+  const dismissNotice   = useAdminStore(s => s.dismissNotice)
   const navigate        = useNavigate()
 
   // Session Supabase existante, puis suivi des connexions et déconnexions
@@ -104,6 +106,12 @@ export default function AdminLayout() {
         {authStatus === 'demo' && (
           <div className="bg-amber-500/10 border-b border-amber-500/30 text-amber-300 text-xs px-6 py-2">
             Mode démo (développement sans Supabase) : commandes fictives, aucune donnée réelle.
+          </div>
+        )}
+        {notice && (
+          <div role="alert" className="bg-red-500/10 border-b border-red-500/30 text-red-300 text-sm px-6 py-3 flex items-center gap-4">
+            <span className="flex-1">{notice}</span>
+            <button onClick={dismissNotice} className="text-red-200 hover:text-white" aria-label="Fermer le message">✕</button>
           </div>
         )}
         <Outlet />

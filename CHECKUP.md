@@ -197,22 +197,22 @@ Légende : 🔁 déjà dans `docs/AUDIT.md`, toujours ouvert · 🆕 trouvé pen
 ### Admin
 
 **23. 🔁 Données fictives et date figée**
-- Constat (vu) : la vue d'ensemble affiche « jeudi 16 avril 2026 » comme date du jour.
+- ~~La vue d'ensemble affiche « jeudi 16 avril 2026 » comme date du jour.~~ Corrigé le 23/12 : vraie date ; seules les commandes encaissées comptent dans le chiffre d'affaires.
 - ~~Les 20 commandes fictives restent affichées tant que la base est vide.~~ Corrigé le 23/11 : seulement en mode démo (développement sans Supabase).
 
 **24. 🔁 Formats incompatibles entre la boutique et l'admin**
 - ~~L'adresse est lue avec de mauvais noms de champs.~~ Corrigé le 23/11 : les deux formats sont lus.
-- La taille est enregistrée « 60×30 cm », mais les filtres et les graphiques attendent S / M / L / XL.
+- ~~La taille est enregistrée « 60×30 cm », mais les filtres et les graphiques attendent S / M / L / XL.~~ Corrigé le 23/12 (`adminStats.js`).
 - ~~Le statut « failed » est inconnu de l'admin, et la fiche plante si l'historique est vide.~~ Corrigé le 23/11.
 
 **25. 🆕 Motifs de la bibliothèque mal nommés** : l'admin ne connaît que 3 noms de motifs ; les autres apparaissent sous leur identifiant brut (`lib:coq`…).
 
 **26. 🔁 Emails**
-- L'email « en fabrication » n'est jamais envoyé : la clé `production` ne correspond pas au statut `in_production`.
-- Changer un statut depuis le Kanban n'envoie rien, et aucun champ ne permet de saisir le numéro de suivi.
-- La relance d'avis filtre sur une colonne qui n'existe pas (`updated_at`) et échoue.
+- ~~L'email « en fabrication » n'est jamais envoyé.~~ ~~Changer un statut depuis le Kanban n'envoie rien.~~ Corrigé le 23/12 : envoi depuis la liste, la fiche et la production ; un échec s'affiche dans l'admin.
+- ~~La relance d'avis filtre sur une colonne qui n'existe pas (`updated_at`) et échoue.~~ Corrigé le 23/12 : date de livraison lue dans l'historique, réponse par email (la page `/review` n'existait pas).
+- Reste : aucun champ ne permet de saisir le numéro de suivi.
 
-**27. 🆕 La page Emails plante** quand Supabase n'est pas configuré (pas de garde, contrairement aux autres pages).
+**27. ✅ La page Emails plante** (corrigé le 23/12) quand Supabase n'est pas configuré (pas de garde, contrairement aux autres pages).
 
 **28. 🔁 Quatre pages vides** : Clients, Catalogue, Avis et Statistiques affichent « Bientôt disponible ».
 
@@ -246,7 +246,7 @@ Légende : 🔁 déjà dans `docs/AUDIT.md`, toujours ouvert · 🆕 trouvé pen
 **34. 🔁 Référencement**
 - ~~`index.html` : langue « en » et titre « Laser Cut Box Configurator ».~~ Corrigé le 23/11 : français, titre et description.
 - Ni description, ni favicon, ni `robots.txt`, ni sitemap.
-- Pas de page 404 : une adresse inconnue donne une page blanche.
+- ~~Pas de page 404 : une adresse inconnue donne une page blanche.~~ Corrigé le 23/12.
 
 **35. 🔁 Poids du site**
 - Stripe.js est chargé sur toutes les pages, accueil et admin compris (performance et RGPD).
