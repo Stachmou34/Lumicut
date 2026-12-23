@@ -25,7 +25,7 @@ export default function ShareDesignButton(){
     const data=loadDesign(id)
     if(!data)return
     // Tous les réglages sauvegardés, motif généré et texte compris
-    state.applyDesign(data)
+    state.openDesign(data)
     setShow(false);flash('✓ Design chargé !')
   }
 

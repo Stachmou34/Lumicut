@@ -107,17 +107,6 @@ function StepNumber({ n }) {
 export default function GuidePose() {
   const example = useMemo(() => stripExample(), [])
   const table = useMemo(() => hueCutTable(), [])
-  const { hash } = useLocation()
-
-  // Arrivée depuis une autre page : en haut du guide, ou à la section demandée (/pose#ruban)
-  useEffect(() => {
-    if (!hash) {
-      window.scrollTo(0, 0)
-      return undefined
-    }
-    const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView(), 50)
-    return () => clearTimeout(t)
-  }, [hash])
 
   // Motifs des visuels chargés d'avance
   useEffect(() => {

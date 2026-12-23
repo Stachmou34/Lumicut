@@ -1,3 +1,4 @@
+import Footer from '../components/shared/Footer'
 import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
@@ -125,6 +126,7 @@ export default function Gallery() {
           <Link to="/credits" className="underline hover:text-slate-300">Auteurs et licences</Link>
         </p>
       </div>
+      <Footer />
     </div>
   )
 }

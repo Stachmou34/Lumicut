@@ -8,6 +8,7 @@ import Checkout from './pages/Checkout'
 import OrderConfirmation from './pages/OrderConfirmation'
 import CGV from './pages/CGV'
 import Retractation from './pages/Retractation'
+import PageChange from './components/shared/PageChange'
 import MentionsLegales from './pages/MentionsLegales'
 import PolitiqueConfidentialite from './pages/PolitiqueConfidentialite'
 import Credits from './pages/Credits'
@@ -26,6 +27,8 @@ import EmailLogs from './pages/admin/EmailLogs'
 
 export default function App() {
   return (
+    <>
+    <PageChange />
     <Routes>
       {/* Boutique */}
       <Route path="/" element={<Landing />} />
@@ -53,5 +56,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </>
   )
 }

@@ -82,7 +82,7 @@ export default function PolitiqueConfidentialite() {
         <p>Le site n’utilise ni mesure d’audience, ni publicité. Il n’y a donc pas de bandeau à accepter.</p>
         <List>
           <li>
-            <Strong>Mémoire de votre navigateur</Strong> : panier, motifs favoris et designs sauvegardés, motifs en ligne
+            <Strong>Mémoire de votre navigateur</Strong> : panier, design en cours, motifs favoris et designs sauvegardés, motifs en ligne
             déjà vus, commande en cours. Ces données restent sur votre appareil ; vous pouvez les effacer dans les réglages
             du navigateur.
           </li>

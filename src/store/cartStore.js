@@ -6,12 +6,11 @@ export const useCartStore = create(persist(
   (set, get) => ({
     items: [],
 
-    addItem: (config, price, previewSVG) => {
+    addItem: (config, price) => {
       const item = {
         id:        `cart_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         config,
         price,
-        previewSVG: previewSVG ?? null,
         quantity:  1,
         addedAt:   Date.now(),
       }

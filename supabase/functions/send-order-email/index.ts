@@ -8,7 +8,7 @@ import { Resend } from 'npm:resend@3'
 import { callerRole } from '../_shared/http.js'
 import { escapeHtml } from '../_shared/escapeHtml.js'
 import {
-  COMPANY, isPersonalised, panelLabel, refundAmount, refundDeadline, formatDay, formatDateTime, WITHDRAWAL_DAYS,
+  COMPANY, formatEuros, isPersonalised, panelLabel, refundAmount, refundDeadline, formatDay, formatDateTime, WITHDRAWAL_DAYS,
 } from '../_shared/lumicut.js'
 
 const resend   = new Resend(Deno.env.get('RESEND_API_KEY') ?? '')
@@ -146,7 +146,7 @@ function buildEmail(type: string, order: any, extraData: any): { subject: string
       }
     : null
   const rewardCode = escapeHtml(String(extraData?.rewardCode ?? 'LUMI-XXXX').slice(0, 40))
-  const total     = Number(order.price_ttc).toFixed(2)
+  const total     = formatEuros(order.price_ttc, { cents: true })
   const deliveryDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
     .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -165,7 +165,7 @@ function buildEmail(type: string, order: any, extraData: any): { subject: string
 
           <div style="background:#0f172a;border-radius:8px;padding:16px 20px;margin:16px 0;display:flex;justify-content:space-between;">
             <span style="color:#94a3b8;font-size:14px;">Total payé</span>
-            <span style="color:#fbbf24;font-size:22px;font-weight:900;">${total} €</span>
+            <span style="color:#fbbf24;font-size:22px;font-weight:900;">${total}</span>
           </div>
 
           <h3 style="font-size:14px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin:24px 0 12px;">Et maintenant ?</h3>
@@ -278,7 +278,7 @@ function withdrawalEmail(type: string, order: any, w: any): { subject: string; h
         ${declaration}
         ${w.late ? p(`Reçue après la fin du délai (${formatDay(w.deadline)}) : vérifier la date de réception du colis.`) : ''}
         ${shipped ? '' : p('<strong>La commande n’est pas encore partie : arrêter la fabrication de ces panneaux.</strong>')}
-        ${p(`À rembourser dans Stripe : ${refundAmount(order, w).toFixed(2)} €, au plus tard le ${formatDay(refundDeadline(w))}. Détail dans l’admin, fiche de la commande.`)}
+        ${p(`À rembourser dans Stripe : ${formatEuros(refundAmount(order, w), { cents: true })}, au plus tard le ${formatDay(refundDeadline(w))}. Détail dans l’admin, fiche de la commande.`)}
       `),
     }
   }

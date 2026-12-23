@@ -158,7 +158,7 @@ export default function CGV() {
         <p>
           <Strong>Comment faire.</Strong> Il suffit d’une déclaration claire avant la fin du délai, par exemple avec
           la page <Link to="/retractation" className="text-amber-400 hover:text-amber-300">Renoncer au contrat ici</Link>,
-          accessible en bas de chaque page du site, ou par email à <ContactLink />. Le Vendeur en accuse réception par
+          accessible dans le pied de page du site, ou par email à <ContactLink />. Le Vendeur en accuse réception par
           email, sans délai.
         </p>
         <p>

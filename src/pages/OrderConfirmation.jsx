@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useCartStore } from '../store/cartStore'
+import { formatEuros } from '../lib/formatEuros'
 import { getStripe } from '../lib/stripeClient'
 import { lastOrder, resetCheckoutId } from '../lib/createOrder'
 
@@ -14,7 +15,7 @@ function paymentState(status) {
   return 'incomplete'
 }
 
-const euros = v => `${Number(v).toFixed(2).replace('.', ',')} €`
+const euros = v => formatEuros(v, { cents: true })
 
 function Halo({ children, tone = 'amber' }) {
   const ring = tone === 'red' ? 'bg-red-400/10 border-red-400/30' : 'bg-amber-400/10 border-amber-400/30'
@@ -86,7 +87,7 @@ export default function OrderConfirmation() {
         {state === 'succeeded' && (
           <>
             <Halo>✨</Halo>
-            <h1 className="text-3xl font-bold mb-3">Commande confirmée !</h1>
+            <h1 className="text-3xl font-bold mb-3">Commande confirmée !</h1>
             <p className="text-slate-400 text-sm mb-2">
               Commande n° {shortId}
               {amount != null && <> · <span className="text-white font-semibold">{euros(amount)}</span> payés</>}

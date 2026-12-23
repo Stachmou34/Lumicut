@@ -263,7 +263,7 @@ test('email d’expédition : suivi de la commande, un seul envoi, renvoi réser
   assert.equal((await withdraw('cle-service', 'withdrawal_alert')).success, true)
   assert.equal(sent[1].to, 'contact@lumicut.fr')
   assert.match(sent[1].html, /arrêter la fabrication/)
-  assert.match(sent[1].html, /89\.00 €/)
+  assert.match(sent[1].html, /89,00\s€/)
   Object.assign(order, { status: 'delivered' })
   Object.assign(declaration, { late: true, deadline: '2026-12-01' })
   await withdraw('jeton-admin', 'withdrawal')

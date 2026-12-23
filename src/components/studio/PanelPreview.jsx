@@ -3,16 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useConfiguratorStore } from '../../store/configuratorStore'
 import { lightingFor, lightBoost } from '../../lib/lighting/lightingCatalog'
 import { resolveMotifSvg, designFromState } from '../../lib/panelDesign'
-import { textAnchor } from '../../lib/panelLayout'
+import { panelDrawing, recolor, MATERIAL_COLORS } from '../../lib/panelDrawing'
 import EditorOverlay2D from './EditorOverlay2D'
-
-const MATERIAL_COLORS = {
-  'acrylic-black':  { panel: '#0a0a0a', border: '#1a1a1a' },
-  'acrylic-white':  { panel: '#f0f0f0', border: '#e0e0e0' },
-  'acrylic-smoked': { panel: '#1a1a2e', border: '#16213e' },
-  'birch-plywood':  { panel: '#c8a97a', border: '#b89060' },
-  'mdf-black':      { panel: '#111111', border: '#222222' },
-}
 
 const AMBIANCE_DAY = {
   salon:   { bg: '#f5f0e8', walls: '#ece5d8', floor: '#d4c9b0' },
@@ -41,14 +33,6 @@ function lighten(hex) {
   return `rgb(${r},${g},${b})`
 }
 
-// Contenu d'un SVG sans sa balise racine ni son fond blanc
-function innerMarkup(svg) {
-  return svg
-    .replace(/<\/?svg[^>]*>/g, '')
-    .replace(/<rect[^>]*fill="white"[^>]*\/>/g, '')
-    .replace(/<!--[^>]*-->/g, '')
-}
-
 // Taille disponible pour l'aperçu (suit le redimensionnement de la fenêtre)
 function useAvailableArea(ref) {
   const [area, setArea] = useState({ w: 700, h: 520 })
@@ -71,8 +55,7 @@ export default function PanelPreview() {
   const {
     material, ledColor, lightOn, ambiance, dayNight,
     width, height,
-    motifScale, motifX, motifY, motifRotation, motifMirrorH, motifMirrorV,
-    showText, textContent, textSecondary, textFont, textAlign, textLetterSpacing, textSize, textPosition,
+    showText, textContent, textSecondary,
     showCutCheck, cutCheck,
   } = state
 
@@ -90,22 +73,7 @@ export default function PanelPreview() {
   const previewW = Math.max(240, Math.min(area.w * 0.74, area.h * 0.6 * aspectRatio, 980))
   const previewH = previewW / aspectRatio
   const design = useMemo(() => designFromState(state), [state])
-
-  // Repère : carré de 200 unités centré, étendu pour couvrir tout le panneau
-  const vb = aspectRatio >= 1
-    ? { x: 100 - 100 * aspectRatio, y: 0, w: 200 * aspectRatio, h: 200 }
-    : { x: 0, y: 100 - 100 / aspectRatio, w: 200, h: 200 / aspectRatio }
-  const viewBox = `${vb.x} ${vb.y} ${vb.w} ${vb.h}`
-  // Motif pleine surface (en cm) → repère du carré
-  const panelTransform = aspectRatio >= 1
-    ? `translate(${100 - 100 * aspectRatio} 0) scale(${200 / H})`
-    : `translate(0 ${100 - 100 / aspectRatio}) scale(${200 / W})`
-
-  // Motif centré : SVG imbriqué qui garde sa propre viewBox (icônes 24×24, 512×512…)
-  const viewBoxOf = motif.svg.match(/viewBox="([^"]+)"/)?.[1] ?? '0 0 200 200'
-  const svgContent = motif.fullPanel
-    ? `<g transform="${panelTransform}">${innerMarkup(motif.svg)}</g>`
-    : `<svg x="0" y="0" width="200" height="200" viewBox="${viewBoxOf}">${innerMarkup(motif.svg)}</svg>`
+  const drawing = panelDrawing(state, motif)
 
   // Intensité du halo : pleine la nuit, 20 % le jour ; renforcée pour les rubans les plus lumineux (lumens réels)
   const boost = lightBoost(lightingFor(state))
@@ -119,32 +87,6 @@ export default function PanelPreview() {
   // Remplissage lumineux du motif : une couleur, ou le dégradé défini dans <defs>
   const motifFill = gradient ? 'url(#led-gradient)' : ledColor
   const motifLight = gradient ? 'url(#led-gradient)' : lightColor
-
-  // Build motif SVG transform
-  const centerX = 100
-  const centerY = 100
-  const scaleVal = motifScale / 100
-  const mirrorTransform = `scale(${motifMirrorH ? -1 : 1},${motifMirrorV ? -1 : 1})`
-  // Un motif pleine surface ne se déplace pas : seuls les miroirs s'appliquent
-  const motifTransform = motif.fullPanel
-    ? `translate(100 100) ${mirrorTransform} translate(-100 -100)`
-    : [
-      `translate(${centerX + motifX}, ${centerY + motifY})`,
-      `rotate(${motifRotation})`,
-      mirrorTransform,
-      `scale(${scaleVal})`,
-      `translate(-100,-100)`,
-    ].join(' ')
-
-  // Text Y position
-  // Ancrage du texte (position prédéfinie ou libre) et rotation autour de ce point
-  const anchor = textAnchor(state)
-  const textTransform = `rotate(${state.textRotation || 0} ${anchor.x} ${anchor.y})`
-  const mainFontSize = (textSize / 100) * 30
-  const subFontSize = mainFontSize * 0.55
-
-  const replaceColors = (svg, fill, stroke) =>
-    svg.replace(/fill="black"/g, `fill="${fill}"`).replace(/stroke="black"/g, `stroke="${stroke}"`)
 
   return (
     <div
@@ -215,7 +157,7 @@ export default function PanelPreview() {
         }}
       >
         <svg
-          viewBox={viewBox}
+          viewBox={drawing.viewBox}
           width="100%"
           height="100%"
           style={{ position: 'absolute', top: 0, left: 0 }}
@@ -245,34 +187,28 @@ export default function PanelPreview() {
           </defs>
 
           {/* Motif group with transforms */}
-          <g transform={motifTransform}>
+          <g transform={drawing.motifTransform}>
             {lightOn ? (
               <>
-                <g dangerouslySetInnerHTML={{ __html: replaceColors(svgContent, motifFill, motifFill) }}
+                <g dangerouslySetInnerHTML={{ __html: recolor(drawing.motifMarkup, motifFill) }}
                   style={{ filter: 'url(#glow3)', opacity: Math.min(0.55, 0.3 * boost) * glowIntensity }} />
-                <g dangerouslySetInnerHTML={{ __html: replaceColors(svgContent, motifFill, motifFill) }}
+                <g dangerouslySetInnerHTML={{ __html: recolor(drawing.motifMarkup, motifFill) }}
                   style={{ filter: 'url(#glow2)', opacity: Math.min(0.8, 0.5 * boost) * glowIntensity }} />
-                <g dangerouslySetInnerHTML={{ __html: replaceColors(svgContent, motifLight, motifLight) }}
+                <g dangerouslySetInnerHTML={{ __html: recolor(drawing.motifMarkup, motifLight) }}
                   style={{ filter: 'url(#glow1)', opacity: 0.85 }} />
-                <g dangerouslySetInnerHTML={{ __html: replaceColors(svgContent, 'white', 'white') }}
+                <g dangerouslySetInnerHTML={{ __html: recolor(drawing.motifMarkup, 'white') }}
                   style={{ opacity: 0.95 }} />
               </>
             ) : (
-              <g dangerouslySetInnerHTML={{ __html: replaceColors(svgContent, 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.07)') }} />
+              <g dangerouslySetInnerHTML={{ __html: recolor(drawing.motifMarkup, 'rgba(255,255,255,0.07)') }} />
             )}
           </g>
 
           {/* Text overlay */}
-          <g transform={textTransform}>
+          <g transform={drawing.textTransform}>
           {showText && textContent && (
             <text
-              x={anchor.x}
-              y={anchor.y}
-              textAnchor={textAlign === 'left' ? 'start' : textAlign === 'right' ? 'end' : 'middle'}
-              dominantBaseline="middle"
-              fontFamily={textFont}
-              fontSize={mainFontSize}
-              letterSpacing={textLetterSpacing}
+              {...drawing.mainText}
               fill={lightOn ? 'white' : 'rgba(255,255,255,0.08)'}
               style={{ filter: lightOn ? 'url(#glow1)' : 'none' }}
             >
@@ -281,13 +217,7 @@ export default function PanelPreview() {
           )}
           {showText && textSecondary && (
             <text
-              x={anchor.x}
-              y={anchor.y + mainFontSize * 1.2}
-              textAnchor={textAlign === 'left' ? 'start' : textAlign === 'right' ? 'end' : 'middle'}
-              dominantBaseline="middle"
-              fontFamily={textFont}
-              fontSize={subFontSize}
-              letterSpacing={textLetterSpacing * 0.5}
+              {...drawing.subText}
               fill={lightOn ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.05)'}
             >
               {textSecondary}
@@ -324,7 +254,7 @@ export default function PanelPreview() {
           )}
         </AnimatePresence>
       </motion.div>
-      <EditorOverlay2D design={design} previewW={previewW} previewH={previewH} vb={vb} />
+      <EditorOverlay2D design={design} previewW={previewW} previewH={previewH} vb={drawing.vb} />
       </div>
 
       {/* Wall streak (night only) */}

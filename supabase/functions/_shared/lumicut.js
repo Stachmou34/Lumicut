@@ -373,6 +373,14 @@ function deserializeDesign(encoded) {
   }
 }
 
+// src/lib/formatEuros.js
+var WHOLE = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+var CENTS = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function formatEuros(amount, { cents = false } = {}) {
+  const value = Math.round((Number(amount) || 0) * 100) / 100;
+  return (cents || !Number.isInteger(value) ? CENTS : WHOLE).format(value);
+}
+
 // src/lib/shippingCalc.js
 var BASE_RATES = { FR: 8, BE: 12, LU: 12, MC: 8, CH: 18 };
 var FREE_SHIPPING_FR = 89;
@@ -648,6 +656,7 @@ export {
   WITHDRAWAL_DAYS,
   formatDateTime,
   formatDay,
+  formatEuros,
   isPersonalised,
   motifDrawing,
   panelFromDesign,

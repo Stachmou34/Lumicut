@@ -1,4 +1,5 @@
 import { useAdminStore } from '../../store/adminStore'
+import { formatEuros } from '../../lib/formatEuros'
 import { refundAmount, refundDeadline, formatDay, formatDateTime } from '../../lib/withdrawal'
 
 // Rétractations déclarées en ligne par le client : quoi rembourser, avant quand, accusé de réception
@@ -19,7 +20,7 @@ export default function WithdrawalPanel({ order }) {
             {!w.handledAt && ['paid', 'in_production'].includes(order.status) && <p>Pas encore expédiée : arrête la fabrication de ces panneaux.</p>}
             {!w.handledAt && (
               <p>
-                À rembourser dans Stripe : <strong>{refundAmount(order, w).toFixed(2)} €</strong>, au plus tard le {formatDay(refundDeadline(w))}
+                À rembourser dans Stripe : <strong>{formatEuros(refundAmount(order, w), { cents: true })}</strong>, au plus tard le {formatDay(refundDeadline(w))}
                 {['shipped', 'delivered'].includes(order.status) && ' (tu peux attendre le retour du panneau ou la preuve de son envoi)'}.
               </p>
             )}

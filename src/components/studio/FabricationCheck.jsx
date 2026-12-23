@@ -83,7 +83,7 @@ export default function FabricationCheck() {
 
       {status === 'ok' && (
         <p className="text-emerald-200/70">
-          Aucun morceau ne tombe, aucun passage plus fin que {minBridgeMm} mm, rien dans la bande du ruban le long des bords.
+          Aucun morceau ne tombe, aucun passage plus fin que {String(minBridgeMm).replace('.', ',')} mm, rien dans la bande du ruban le long des bords.
         </p>
       )}
 
@@ -114,7 +114,7 @@ export default function FabricationCheck() {
       {fragile.length > 0 && (
         <p className="text-amber-200/90">
           {fragile.length} {plural(fragile.length, 'partie ne tient', 'parties ne tiennent')} que par un passage de moins
-          de {minBridgeMm} mm (en orange) : agrandissez le texte ou le motif, ou épaississez les ponts.
+          de {String(minBridgeMm).replace('.', ',')} mm (en orange) : agrandissez le texte ou le motif, ou épaississez les ponts.
         </p>
       )}
 
@@ -129,7 +129,7 @@ export default function FabricationCheck() {
       {thin.length > 0 && (
         <p className="text-amber-200/90">
           {thin.length} {plural(thin.length, 'zone de matière est', 'zones de matière sont')} plus {plural(thin.length, 'fine', 'fines')} que
-          {' '}{minBridgeMm} mm (en jaune) : risque de casse ou de brûlure.
+          {' '}{String(minBridgeMm).replace('.', ',')} mm (en jaune) : risque de casse ou de brûlure.
         </p>
       )}
     </div>

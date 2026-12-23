@@ -1,5 +1,5 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useConfiguratorStore } from '../store/configuratorStore'
 import { useCartStore } from '../store/cartStore'
@@ -14,7 +14,7 @@ import StepPanel from '../components/studio/StepPanel'
 import { PoseStageSlot } from '../components/studio/StripInstallPreview'
 import { hasWebGL } from '../lib/panelMaterials'
 import { ROOMS } from '../lib/rooms'
-import { STUDIO_STEPS } from '../lib/studioSteps'
+import { STUDIO_STEPS, stepIndex, getStep } from '../lib/studioSteps'
 import { useCutCheckSync } from '../lib/useCutCheckSync'
 import { useEditorShortcuts } from '../lib/useEditorShortcuts'
 import { useLibrarySync } from '../lib/library/useLibrarySync'
@@ -90,10 +90,14 @@ function CartLink() {
 
 // Studio : configurateur étape par étape. Aperçu en grand, choix de l'étape à droite (en dessous sur mobile).
 export default function Studio() {
-  const { ambiance, setAmbiance, previewMode, setPreviewMode, applyDesign } = useConfiguratorStore()
-  const [step, setStep] = useState(STUDIO_STEPS[0].id)
+  const { ambiance, setAmbiance, previewMode, setPreviewMode, openDesign } = useConfiguratorStore()
+  // L'étape ouverte est notée avec la page : on la retrouve en actualisant ou en revenant du panier
+  const location = useLocation()
+  const navigate = useNavigate()
+  const step = getStep(location.state?.step).id
+  const setStep = id => navigate('/studio', { replace: true, state: { step: id } })
   // Étapes déjà ouvertes : cochées dans la barre d'étapes
-  const [visited, setVisited] = useState(() => new Set([STUDIO_STEPS[0].id]))
+  const [visited, setVisited] = useState(() => new Set(STUDIO_STEPS.slice(0, stepIndex(step) + 1).map(s => s.id)))
   // Incrémenté à chaque changement d'étape (même vers l'étape ouverte) : la caméra 3D recadre
   const [focusTick, setFocusTick] = useState(0)
   const [advisorOpen, setAdvisorOpen] = useState(false)
@@ -111,7 +115,6 @@ export default function Studio() {
   const [poseView, setPoseView] = useState(true)
   const poseStep = step === 'led'
   useEffect(() => { if (poseStep) setPoseView(true) }, [poseStep])
-  const [searchParams] = useSearchParams()
   const [sharedBanner, setSharedBanner] = useState(false)
 
   const goTo = id => {
@@ -122,14 +125,15 @@ export default function Studio() {
 
   // Lien partagé : tous les réglages sont repris et le design est complet, on ouvre le résumé
   useEffect(() => {
-    const encoded = searchParams.get('design')
+    const encoded = new URLSearchParams(location.search).get('design')
     if (!encoded) return
     try {
       const data = deserializeDesign(encoded)
       if (!data) return
       // Tous les réglages du lien (texte compris) ; un motif généré est recréé à l'identique
-      applyDesign(data)
+      openDesign(data)
       setSharedBanner(true)
+      // L'adresse perd le design : actualiser garde ensuite les modifications au lieu de revenir au lien
       setStep('recap')
       setVisited(new Set(STUDIO_STEPS.map(s => s.id)))
     } catch {}

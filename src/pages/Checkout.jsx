@@ -1,4 +1,4 @@
-import { useState, useMemo, forwardRef } from 'react'
+import { useState, useEffect, useMemo, forwardRef } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -18,6 +18,11 @@ import { isPersonalised, WITHDRAWAL_DAYS } from '../lib/withdrawal'
 import { createOrder, orderItemsFromCart, rememberOrder, resetCheckoutId } from '../lib/createOrder'
 import { getStripe } from '../lib/stripeClient'
 import Header from '../components/shared/Header'
+import PanelThumb from '../components/shared/PanelThumb'
+import { formatEuros } from '../lib/formatEuros'
+
+const money = v => formatEuros(v, { cents: true })
+const COUNTRY_LABELS = { FR: 'France', BE: 'Belgique', LU: 'Luxembourg', MC: 'Monaco', CH: 'Suisse', OTHER: 'Autre pays' }
 
 // ─── Validation Zod ────────────────────────────────────────────────────────
 const addressSchema = z.object({
@@ -78,11 +83,11 @@ function StepIndicator({ current }) {
 // ─── Champ formulaire réutilisable ──────────────────────────────────────────
 function Field({ label, error, children }) {
   return (
-    <div>
-      <label className="block text-xs text-slate-400 mb-1">{label}</label>
+    <label className="block">
+      <span className="block text-xs text-slate-400 mb-1">{label}</span>
       {children}
-      {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
-    </div>
+      {error && <span role="alert" className="block text-red-400 text-xs mt-1">{error}</span>}
+    </label>
   )
 }
 
@@ -102,14 +107,15 @@ const Input = forwardRef(function Input({ className = '', ...props }, ref) {
 })
 
 // ─── Étape 1 : Coordonnées ──────────────────────────────────────────────────
-function StepAddress({ onNext }) {
+function StepAddress({ customer, onNext }) {
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(addressSchema),
-    defaultValues: {
+    // Retour depuis le récapitulatif : les coordonnées déjà saisies sont reprises
+    defaultValues: customer ?? {
       firstName: '', lastName: '', email: '', phone: '',
       address1: '', address2: '', postalCode: '', city: '', country: 'FR',
     },
@@ -126,50 +132,45 @@ function StepAddress({ onNext }) {
     >
       <div className="grid grid-cols-2 gap-4">
         <Field label="Prénom *" error={errors.firstName?.message}>
-          <Input placeholder="Jean" {...register('firstName')} />
+          <Input placeholder="Jean" autoComplete="given-name" {...register('firstName')} />
         </Field>
         <Field label="Nom *" error={errors.lastName?.message}>
-          <Input placeholder="Dupont" {...register('lastName')} />
+          <Input placeholder="Dupont" autoComplete="family-name" {...register('lastName')} />
         </Field>
       </div>
 
       <Field label="Email *" error={errors.email?.message}>
-        <Input type="email" placeholder="jean@exemple.fr" {...register('email')} />
+        <Input type="email" placeholder="jean@exemple.fr" autoComplete="email" {...register('email')} />
       </Field>
 
       <Field label="Téléphone" error={errors.phone?.message}>
-        <Input type="tel" placeholder="+33 6 12 34 56 78" {...register('phone')} />
+        <Input type="tel" placeholder="+33 6 12 34 56 78" autoComplete="tel" {...register('phone')} />
       </Field>
 
       <Field label="Adresse *" error={errors.address1?.message}>
-        <Input placeholder="12 rue de la Paix" {...register('address1')} />
+        <Input placeholder="12 rue de la Paix" autoComplete="shipping address-line1" {...register('address1')} />
       </Field>
 
       <Field label="Complément d'adresse" error={errors.address2?.message}>
-        <Input placeholder="Appartement, étage…" {...register('address2')} />
+        <Input placeholder="Appartement, étage…" autoComplete="shipping address-line2" {...register('address2')} />
       </Field>
 
       <div className="grid grid-cols-2 gap-4">
         <Field label="Code postal *" error={errors.postalCode?.message}>
-          <Input placeholder="75001" {...register('postalCode')} />
+          <Input placeholder="75001" autoComplete="shipping postal-code" {...register('postalCode')} />
         </Field>
         <Field label="Ville *" error={errors.city?.message}>
-          <Input placeholder="Paris" {...register('city')} />
+          <Input placeholder="Paris" autoComplete="shipping address-level2" {...register('city')} />
         </Field>
       </div>
 
       <Field label="Pays *" error={errors.country?.message}>
         <select
           className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 transition-colors"
+          autoComplete="shipping country"
           {...register('country')}
-          defaultValue="FR"
         >
-          <option value="FR">France</option>
-          <option value="BE">Belgique</option>
-          <option value="LU">Luxembourg</option>
-          <option value="MC">Monaco</option>
-          <option value="CH">Suisse</option>
-          <option value="OTHER">Autre pays</option>
+          {Object.entries(COUNTRY_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </Field>
 
@@ -239,7 +240,7 @@ function StepRecap({ customer, onBack, onNext }) {
               {customer.address1}{customer.address2 ? `, ${customer.address2}` : ''}
             </p>
             <p className="text-xs text-slate-400">
-              {customer.postalCode} {customer.city} — {customer.country}
+              {customer.postalCode} {customer.city} — {COUNTRY_LABELS[customer.country]}
             </p>
             <p className="text-xs text-slate-400">{customer.email}</p>
           </div>
@@ -259,9 +260,10 @@ function StepRecap({ customer, onBack, onNext }) {
           return (
             <div
               key={item.id}
-              className="flex justify-between items-center bg-slate-800/40 rounded-lg px-4 py-3 border border-slate-700/60"
+              className="flex justify-between items-center gap-3 bg-slate-800/40 rounded-lg px-4 py-3 border border-slate-700/60"
             >
-              <div>
+              <PanelThumb config={item.config} className="w-20 h-14 flex-shrink-0" />
+              <div className="flex-1 min-w-0">
                 <p className="text-sm text-slate-200">
                   {item.config.motif?.name ?? 'Panneau personnalisé'}
                 </p>
@@ -280,7 +282,7 @@ function StepRecap({ customer, onBack, onNext }) {
               </div>
               <div className="text-right">
                 <p className="text-sm font-semibold text-white">
-                  {line ? `${line.lineTotal.toFixed(2)} €` : '—'}
+                  {line ? money(line.lineTotal) : '—'}
                 </p>
                 {item.quantity > 1 && (
                   <p className="text-xs text-slate-500">×{item.quantity}</p>
@@ -296,7 +298,7 @@ function StepRecap({ customer, onBack, onNext }) {
         <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-5 flex flex-col gap-3">
           <div className="flex justify-between text-sm text-slate-400">
             <span>Sous-total</span>
-            <span className="text-slate-200">{quote.subtotal.toFixed(2)} €</span>
+            <span className="text-slate-200">{money(quote.subtotal)}</span>
           </div>
           <div className="flex justify-between text-sm text-slate-400">
             <span>Livraison</span>
@@ -306,7 +308,7 @@ function StepRecap({ customer, onBack, onNext }) {
           </div>
           <div className="border-t border-slate-700 pt-3 flex justify-between">
             <span className="font-semibold">Total TTC</span>
-            <span className="text-xl font-bold">{quote.total.toFixed(2)} €</span>
+            <span className="text-xl font-bold">{money(quote.total)}</span>
           </div>
         </div>
       )}
@@ -401,7 +403,7 @@ function PaymentForm({ order, email }) {
             Paiement en cours…
           </>
         ) : (
-          `🔒 Commander et payer ${order.total.toFixed(2)} €`
+          `🔒 Commander et payer ${money(order.total)}`
         )}
       </button>
 
@@ -440,7 +442,7 @@ function StepPayment({ order, email, onBack }) {
       <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-4 flex flex-col gap-1">
         <div className="flex justify-between items-center">
           <span className="text-sm text-slate-400">Montant total</span>
-          <span className="text-2xl font-bold text-white">{order.total.toFixed(2)} €</span>
+          <span className="text-2xl font-bold text-white">{money(order.total)}</span>
         </div>
         <p className="text-xs text-slate-500">
           Commande n° {order.orderId.slice(0, 8).toUpperCase()} · dont livraison {shippingLabel(order.shipping)}
@@ -467,6 +469,9 @@ export default function Checkout() {
   const [step, setStep]         = useState(1)
   const [customer, setCustomer] = useState(null)
   const [order, setOrder]       = useState(null)
+
+  // Chaque étape s'ouvre en haut de la page
+  useEffect(() => { window.scrollTo(0, 0) }, [step])
 
   // Panier vide → retour au panier
   if (items.length === 0 && step === 1) {
@@ -500,7 +505,7 @@ export default function Checkout() {
 
         <AnimatePresence mode="wait">
           {step === 1 && (
-            <StepAddress key="step-1" onNext={handleAddressNext} />
+            <StepAddress key="step-1" customer={customer} onNext={handleAddressNext} />
           )}
           {step === 2 && customer && (
             <StepRecap

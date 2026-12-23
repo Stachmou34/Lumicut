@@ -3,10 +3,15 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useCartStore } from '../store/cartStore'
 import Header from '../components/shared/Header'
 import Footer from '../components/shared/Footer'
+import PanelThumb from '../components/shared/PanelThumb'
+import { formatEuros } from '../lib/formatEuros'
+import { FREE_SHIPPING_FR } from '../lib/shippingCalc'
 import { materialLabel } from '../lib/materials'
 
+const money = v => formatEuros(v, { cents: true })
+
 function CartItem({ item, onRemove, onQuantity }) {
-  const { config, price, quantity, previewSVG } = item
+  const { config, price, quantity } = item
   const label = [
     config.sizePreset !== 'custom' ? config.sizePreset : null,
     `${config.width}×${config.height} cm`,
@@ -26,12 +31,8 @@ function CartItem({ item, onRemove, onQuantity }) {
       className="flex gap-4 bg-slate-800/60 border border-slate-700 rounded-xl p-4"
     >
       {/* Thumbnail */}
-      <div className="w-20 h-12 bg-slate-900 rounded-lg flex-shrink-0 overflow-hidden flex items-center justify-center border border-slate-700">
-        {previewSVG ? (
-          <div className="w-full h-full" dangerouslySetInnerHTML={{ __html: previewSVG }} />
-        ) : (
-          <span className="text-2xl">✨</span>
-        )}
+      <div className="w-24 h-16 p-1 bg-slate-900 rounded-lg flex-shrink-0 border border-slate-700">
+        <PanelThumb config={config} className="w-full h-full" />
       </div>
 
       {/* Infos */}
@@ -45,18 +46,20 @@ function CartItem({ item, onRemove, onQuantity }) {
           <button
             onClick={() => onQuantity(item.id, quantity - 1)}
             className="w-6 h-6 rounded bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm transition-colors"
+            aria-label="Un de moins"
           >−</button>
           <span className="w-6 text-center text-sm text-slate-200">{quantity}</span>
           <button
             onClick={() => onQuantity(item.id, quantity + 1)}
             className="w-6 h-6 rounded bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm transition-colors"
+            aria-label="Un de plus"
           >+</button>
         </div>
       </div>
 
       {/* Prix + supprimer */}
       <div className="flex flex-col items-end justify-between flex-shrink-0">
-        <span className="font-bold text-white">{(price * quantity).toFixed(2)} €</span>
+        <span className="font-bold text-white">{money(price * quantity)}</span>
         <button
           onClick={() => onRemove(item.id)}
           className="text-xs text-slate-600 hover:text-red-400 transition-colors"
@@ -110,23 +113,23 @@ export default function Cart() {
             <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-6 flex flex-col gap-4">
               <div className="flex justify-between text-sm text-slate-400">
                 <span>Sous-total</span>
-                <span className="text-slate-200">{total.toFixed(2)} €</span>
+                <span className="text-slate-200">{money(total)}</span>
               </div>
               <div className="flex justify-between text-sm text-slate-400">
                 <span>Livraison</span>
-                <span className={total >= 89 ? 'text-emerald-400 font-medium' : 'text-slate-200'}>
-                  {total >= 89 ? 'Offerte en France 🎉' : 'Calculée au paiement'}
+                <span className={total >= FREE_SHIPPING_FR ? 'text-emerald-400 font-medium' : 'text-slate-200'}>
+                  {total >= FREE_SHIPPING_FR ? 'Offerte en France 🎉' : 'Calculée au paiement'}
                 </span>
               </div>
-              {total < 89 && (
+              {total < FREE_SHIPPING_FR && (
                 <div className="text-xs text-slate-500 bg-slate-700/40 rounded-lg px-3 py-2">
-                  Livraison offerte en France dès 89 € — il vous manque{' '}
-                  <span className="text-amber-400 font-semibold">{(89 - total).toFixed(2)} €</span>
+                  Livraison offerte en France dès {FREE_SHIPPING_FR} € — il vous manque{' '}
+                  <span className="text-amber-400 font-semibold">{money(FREE_SHIPPING_FR - total)}</span>
                 </div>
               )}
               <div className="border-t border-slate-700 pt-4 flex justify-between">
                 <span className="font-semibold">Total</span>
-                <span className="text-2xl font-bold">{total.toFixed(2)} €</span>
+                <span className="text-2xl font-bold">{money(total)}</span>
               </div>
               <Link
                 to="/checkout"

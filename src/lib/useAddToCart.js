@@ -32,7 +32,6 @@ export function useAddToCart() {
         design: serializeDesign(config),
       },
       total,
-      null
     )
     navigate('/cart')
   }

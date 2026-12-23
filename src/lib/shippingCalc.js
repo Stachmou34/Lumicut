@@ -1,4 +1,5 @@
 // Calcul des frais de livraison (utilisé par le site et par le serveur : voir orderPricing.js)
+import { formatEuros } from './formatEuros'
 
 const BASE_RATES = { FR: 8, BE: 12, LU: 12, MC: 8, CH: 18 }
 // Livraison offerte en France à partir de ce montant
@@ -20,5 +21,5 @@ export function calculateShipping(items, country, total) {
 }
 
 export function shippingLabel(amount) {
-  return amount === 0 ? 'Offerte' : `${amount.toFixed(2)} €`
+  return amount === 0 ? 'Offerte' : formatEuros(amount, { cents: true })
 }

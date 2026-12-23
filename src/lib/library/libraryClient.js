@@ -41,15 +41,20 @@ export const librarySvgUrl = id => `${BASE}/svg/${encodeURIComponent(id)}.svg`
 
 export const libraryFormeUrl = id => `${BASE}/forme/${encodeURIComponent(id)}.svg`
 
+// Texte d'un fichier SVG. L'hébergeur répond la page d'accueil (statut 200) pour un fichier absent :
+// seul un vrai SVG est accepté, sinon un ancien lien afficherait un panneau vide au lieu du motif par défaut
+async function fetchSvg(url, error) {
+  const r = await fetch(url)
+  const text = r.ok ? await r.text() : ''
+  if (!/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/.test(text)) throw new Error(error)
+  return text
+}
+
 // Forme d'origine (sans ponts) d'un motif : base des styles de découpe
 const formeCache = new Map()
 export function loadLibraryForme(id) {
   if (!formeCache.has(id)) {
-    const p = fetch(libraryFormeUrl(id))
-      .then(r => {
-        if (!r.ok) throw new Error(`Forme introuvable : ${id}`)
-        return r.text()
-      })
+    const p = fetchSvg(libraryFormeUrl(id), `Forme introuvable : ${id}`)
       .catch(err => {
         formeCache.delete(id)
         throw err
@@ -61,11 +66,7 @@ export function loadLibraryForme(id) {
 
 export function loadLibrarySvg(id) {
   if (!svgCache.has(id)) {
-    const p = fetch(librarySvgUrl(id))
-      .then(r => {
-        if (!r.ok) throw new Error(`Motif introuvable : ${id}`)
-        return r.text()
-      })
+    const p = fetchSvg(librarySvgUrl(id), `Motif introuvable : ${id}`)
       .catch(err => {
         svgCache.delete(id)
         throw err

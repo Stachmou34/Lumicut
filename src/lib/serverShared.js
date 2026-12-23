@@ -7,5 +7,6 @@ export {
   isPersonalised, panelLabel, withdrawalLines, withdrawalDeadline, refundAmount, refundDeadline, parisDay, formatDay, formatDateTime,
   WITHDRAWAL_DAYS,
 } from './withdrawal'
+export { formatEuros } from './formatEuros'
 export { COMPANY } from './company'
 export { ADVISOR_SYSTEM } from './advisorPrompt'

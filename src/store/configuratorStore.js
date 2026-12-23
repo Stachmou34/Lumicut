@@ -7,6 +7,7 @@ import { getSizePreset, clampCustomSize } from '../lib/sizes'
 import { sanitizeSvg } from '../lib/sanitizeSvg'
 import { isOnlineMotif } from '../lib/svgrepoClient'
 import { DEFAULT_FONT } from '../lib/fonts'
+import { keepDesignDraft } from '../lib/designDraft'
 
 // Éclairage par défaut : LED blanche standard, blanc chaud (modèles et règles dans lib/lighting)
 const DEFAULT_LIGHTING = normalizeLighting({ lightModel: 'standard', ledPreset: 'warm' })
@@ -44,6 +45,14 @@ export const useConfiguratorStore = create((set, get) => ({
     }
     return patch
   }),
+
+  // Ouvre un design complet (lien partagé, design sauvegardé) : ce qu'il ne précise pas, comme un réglage
+  // ajouté depuis, reprend sa valeur de départ, jamais celle du design précédent
+  openDesign: (data) => {
+    const initial = useConfiguratorStore.getInitialState()
+    set(Object.fromEntries(DESIGN_KEYS.filter(k => k in initial).map(k => [k, initial[k]])))
+    get().applyDesign(data)
+  },
 
   // --- Motif ---
   motifId: 'arbre-de-vie',
@@ -241,3 +250,5 @@ export const useConfiguratorStore = create((set, get) => ({
   ambiance: 'salon',
   setAmbiance: (a) => set({ ambiance: a }),
 }))
+
+keepDesignDraft(useConfiguratorStore)
