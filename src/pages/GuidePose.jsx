@@ -26,7 +26,7 @@ const CHAPTERS = [
 ]
 
 const KIT = [
-  { Icon: PanelIcon, title: 'Votre panneau en U', text: 'Découpé au laser et assemblé à l’atelier, avec le motif et la matière de votre choix.' },
+  { Icon: PanelIcon, title: 'Votre panneau en U', text: 'Découpé au laser et mis en forme à l’atelier, avec le motif et la matière de votre choix.' },
   { Icon: StripIcon, title: 'Le ruban LED', text: 'Blanc, déjà coupé à la bonne longueur ; ou Philips Hue, dans sa boîte d’origine.' },
   { Icon: MountIcon, title: 'Le kit de pose', text: 'Entretoises inox, noires ou laiton, fixation invisible ou câbles, selon votre choix.' },
 ]

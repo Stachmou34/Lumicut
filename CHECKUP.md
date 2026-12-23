@@ -89,8 +89,8 @@ Légende : 🔁 déjà dans `docs/AUDIT.md`, toujours ouvert · 🆕 trouvé pen
 ### Fabrication
 
 **6. ✅ Aucun fichier de découpe complet** (audit F1–F3) (corrigé le 23/12)
-- Corrigé : fiche de commande → « Fichiers de découpe » : DXF et SVG en mm réels (façade avec motif et texte, trous, bandes
-  du U avec l'encoche), kerf de l'atelier compris (`computePieces.js`). `generate-order-dxf` est supprimée.
+- Corrigé : fiche de commande → « Fichiers de découpe » : DXF et SVG en mm réels (motif, texte, trous ; plaque à plat avec ses plis en acrylique, bandes en bois et MDF ;
+  encoche du câble), kerf de l'atelier compris (`computePieces.js`). `generate-order-dxf` est supprimée.
 - Constat :
   - le bouton de production de l'admin télécharge **le motif seul**, en SVG : pas de contour du panneau, pas de texte, pas de trous de fixation, pas de dimensions réelles ;
   - le DXF généré par le serveur après paiement est faux : les tailles en cm sont lues comme des mm (panneau de 60 × 30 mm), le motif est absent et les 2 trous sont en dur.

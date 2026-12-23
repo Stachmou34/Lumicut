@@ -10,28 +10,45 @@ import { getSizePreset } from './sizes'
 import { isLibraryMotif, libraryIdOf, loadLibraryForme, loadLibraryIndex, loadLibrarySvg } from './library/libraryClient'
 import { loadOnlineMotif } from './onlineMotif'
 import { traceOpenings } from './cutTrace'
-import { computePieces } from './computePieces'
+import { computePieces, MAX_KERF_MM } from './computePieces'
 import { cutSheet, cutLength, toDxf, toSvg } from './cutFiles'
 
 // Kerf proposé tant que l'atelier n'a pas mesuré le sien (mm) : ordre de grandeur d'un laser CO2
 export const DEFAULT_KERF_MM = 0.2
-const KERF_KEY = 'lumicut_kerf_mm'
+const SETTINGS_KEY = 'lumicut_cut_settings'
 
-export function savedKerf() {
+// Réglages de l'atelier : kerfMm ; radiusMm (rayon intérieur du pli) et lossMm (perte au pli), null tant qu'ils
+// n'ont pas été mesurés : rayon égal à l'épaisseur, perte calculée (voir foldSpec). limits : bornes de saisie.
+export const CUT_SETTINGS = {
+  kerfMm: { fallback: DEFAULT_KERF_MM, limits: [0, MAX_KERF_MM] },
+  radiusMm: { fallback: null, limits: [0, 8] },
+  lossMm: { fallback: null, limits: [0, 15] },
+}
+const settingOk = (key, v) => typeof v === 'number' && v >= CUT_SETTINGS[key].limits[0] && v <= CUT_SETTINGS[key].limits[1]
+
+export function savedSettings() {
+  let saved = {}
   try {
-    const v = Number(localStorage.getItem(KERF_KEY) ?? NaN)
-    return v >= 0 && v <= 1 ? v : DEFAULT_KERF_MM
+    saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') ?? {}
   } catch {
-    return DEFAULT_KERF_MM
+    // Stockage indisponible ou illisible : valeurs par défaut
   }
+  return Object.fromEntries(Object.entries(CUT_SETTINGS).map(([k, s]) => [k, settingOk(k, saved[k]) ? saved[k] : s.fallback]))
 }
 
-export function saveKerf(mm) {
+export function saveSettings(settings) {
   try {
-    localStorage.setItem(KERF_KEY, String(mm))
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
   } catch {
     // Stockage indisponible : le réglage vaut pour cette page seulement
   }
+}
+
+// Saisie d'un réglage (« 0,2 ») : le nombre, la valeur par défaut si le champ est vide, undefined si elle est refusée
+export function parseSetting(key, text) {
+  if (!text.trim()) return CUT_SETTINGS[key].fallback
+  const v = Number(text.replace(',', '.'))
+  return settingOk(key, v) ? v : undefined
 }
 
 // Panneaux d'une commande : tous ses articles, ou le seul panneau décrit par une ancienne commande
@@ -94,18 +111,19 @@ async function resolveDesign({ design, motif }) {
 }
 
 // Prépare les fichiers d'un panneau (voir orderPanels). Renvoie pièces, avertissements, DXF, SVG et longueur de découpe.
-export async function prepareCutFiles(panel, kerfMm) {
+export async function prepareCutFiles(panel, { kerfMm, radiusMm, lossMm }) {
   const { resolved, material } = await resolveDesign(panel)
   const openings = await traceOpenings(resolved)
-  const { pieces, warnings, thicknessMm } = computePieces({
+  const { pieces, warnings, thicknessMm, fold } = computePieces({
     width: resolved.width, height: resolved.height, material, openings, holes: resolved.holes, kerfMm,
+    bend: { radiusMm: radiusMm ?? undefined, lossMm },
   })
   if (!panel.motif) {
     warnings.push('Commande sans dessin figé : le motif a été recalculé à partir des réglages. Comparez-le à la commande.')
   }
   const sheet = cutSheet(pieces)
   return {
-    pieces, warnings, thicknessMm, material, kerfMm,
+    pieces, warnings, thicknessMm, material, kerfMm, fold,
     width: sheet.width,
     height: sheet.height,
     lengthMm: cutLength(sheet.entities),

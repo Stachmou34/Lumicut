@@ -1,13 +1,17 @@
 // Fichiers de découpe d'un panneau, à partir des pièces de computePieces() : DXF et SVG, en millimètres réels.
-// Trois calques, dans l'ordre de découpe : le motif et les trous d'abord, les contours en dernier (une pièce ne
-// bouge pas tant qu'elle tient encore à la plaque). Rien d'autre dans le fichier : tout ce qui y est se découpe.
+// Calques, dans l'ordre de découpe : le motif et les trous d'abord, les contours en dernier (une pièce ne bouge pas
+// tant qu'elle tient encore à la plaque). PLI-NE-PAS-DECOUPER : axes des plis de l'acrylique, un repère pour placer
+// la plaque sur la plieuse, à désactiver dans le logiciel du laser. C'est le seul calque qui ne se découpe pas.
 import { layoutPieces } from './computePieces'
+
+export const FOLD_LAYER = 'PLI-NE-PAS-DECOUPER'
 
 // aci : couleur du calque dans un DXF ; color : même couleur dans le SVG et l'aperçu
 export const CUT_LAYERS = [
   { id: 'MOTIF', aci: 5, color: '#0000ff', label: 'Motif et texte' },
   { id: 'TROUS', aci: 1, color: '#ff0000', label: 'Trous de fixation' },
   { id: 'CONTOUR', aci: 7, color: '#000000', label: 'Contour des pièces' },
+  { id: FOLD_LAYER, aci: 3, color: '#00a000', label: 'Axes des plis (ne pas découper)' },
 ]
 
 // Traits à découper, calque par calque, sur une même planche
@@ -22,6 +26,7 @@ export function cutSheet(pieces, gapMm = 5) {
     }
     for (const c of p.circles) entities.push({ layer: 'TROUS', circle: { x: c.x + p.x, y: c.y + p.y, r: c.r } })
     entities.push({ layer: 'CONTOUR', ring: move(p.contour, p) })
+    for (const line of p.folds) entities.push({ layer: FOLD_LAYER, line: move(line, p) })
   }
   const order = CUT_LAYERS.map(l => l.id)
   entities.sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer))
@@ -31,6 +36,7 @@ export function cutSheet(pieces, gapMm = 5) {
 // Longueur totale de découpe (mm)
 export function cutLength(entities) {
   return entities.reduce((sum, e) => {
+    if (e.line) return sum
     if (e.circle) return sum + 2 * Math.PI * e.circle.r
     return sum + e.ring.reduce((s, [x, y], i) => {
       const [px, py] = e.ring[(i || e.ring.length) - 1]
@@ -69,6 +75,12 @@ export function toDxf({ width, height, entities }) {
       add(10, num(e.circle.x)); add(20, num(e.circle.y)); add(30, 0); add(40, num(e.circle.r))
       continue
     }
+    if (e.line) {
+      const [[x0, y0], [x1, y1]] = e.line
+      add(0, 'LINE'); add(8, e.layer)
+      add(10, num(x0)); add(20, num(y0)); add(30, 0); add(11, num(x1)); add(21, num(y1)); add(31, 0)
+      continue
+    }
     add(0, 'POLYLINE'); add(8, e.layer); add(66, 1)
     add(10, 0); add(20, 0); add(30, 0)
     add(70, 1) // tracé fermé
@@ -89,7 +101,7 @@ export function toSvg({ width, height, entities }, { strokeMm = 0.1 } = {}) {
   const groups = CUT_LAYERS.map(l => {
     const shapes = entities.filter(e => e.layer === l.id).map(e => (e.circle
       ? `<circle cx="${num(e.circle.x)}" cy="${y(e.circle.y)}" r="${num(e.circle.r)}"/>`
-      : `<path d="M${e.ring.map(p => `${num(p[0])} ${y(p[1])}`).join('L')}Z"/>`))
+      : `<path d="M${(e.ring ?? e.line).map(p => `${num(p[0])} ${y(p[1])}`).join('L')}${e.ring ? 'Z' : ''}"/>`))
     return `<g id="${l.id}" stroke="${l.color}">${shapes.join('')}</g>`
   })
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}mm" height="${num(height)}mm" viewBox="0 0 ${num(width)} ${num(height)}" fill="none" stroke-width="${strokeMm}">${groups.join('')}</svg>`

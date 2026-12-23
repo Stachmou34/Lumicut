@@ -24,38 +24,71 @@ const square = (x, y, s) => [[x, y], [x + s, y], [x + s, y + s], [x, y + s]]
 const M = { width: 60, height: 30, material: 'acrylic-black' }
 const holes = lib.computeFixingHoles(60, 30, 'standoff-steel')
 
-test('format M sans kerf : façade de 600 × 300 mm, trous Ø 10 à 30 mm des bords, bandes de 16 mm', () => {
-  const { pieces, warnings, thicknessMm } = lib.computePieces({ ...M, openings: [square(200, 100, 50)], holes })
+test('acrylique : une seule plaque à plat ; une fois pliée, le panneau fait 600 × 300 × 20 mm', () => {
+  const { pieces, warnings, thicknessMm, fold } = lib.computePieces({ ...M, openings: [square(200, 100, 50)], holes })
   assert.deepEqual(warnings, [])
+  assert.equal(pieces.length, 1)
+  const [plate] = pieces
+  // Pli par défaut : rayon intérieur = épaisseur, fibre neutre au milieu
   assert.equal(thicknessMm, 4)
-  const [face, top, bottom, left, right] = pieces
-  near(box(face.contour), [0, 0, 600, 300])
-  assert.equal(face.openings.length, 1)
-  near(box(face.openings[0]), [200, 100, 250, 150])
-  assert.deepEqual(face.circles.map(c => [c.x, c.y, c.r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), [[30, 30, 5], [30, 270, 5], [570, 30, 5], [570, 270, 5]])
-  near(box(top.contour), [0, 0, 600, 16])
-  near(box(left.contour), [0, 0, 292, 16]) // entre les bandes du haut et du bas (4 mm chacune)
-  near(box(right.contour), [0, 0, 292, 16])
-  // Encoche du câble : 14 × 8 mm au milieu, ouverte côté mur
-  assert.equal(bottom.contour.length, 8)
-  const notch = bottom.contour.filter(p => p[0] > 1 && p[0] < 599)
-  near(box(notch), [293, 8, 307, 16])
+  assert.ok(Math.abs(fold.lossMm - (16 - 3 * Math.PI)) < 1e-9)
+  const [x0, y0, x1, y1] = box(plate.contour)
+  near([x1 - x0, y1 - y0], [600 + 40 - 2 * fold.lossMm, 300 + 40 - 2 * fold.lossMm])
+  near([x0, y0, x1, y1], plate.bounds)
+  // Repliage : partie plate de la façade + deux arrondis extérieurs (rayon + épaisseur) = cote finie ; bord = 20 mm
+  const outside = fold.radiusMm + thicknessMm
+  const flat = -y0 + outside - fold.arc
+  assert.ok(Math.abs(flat + outside - 20) < 0.001, `bord de ${flat + outside} mm`)
+  // Le motif et les trous restent à leur place sur la façade finie
+  near(box(plate.openings[0]), [200, 100, 250, 150])
+  assert.deepEqual(plate.circles.map(c => [c.x, c.y, c.r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), [[30, 30, 5], [30, 270, 5], [570, 30, 5], [570, 270, 5]])
+  // Axes des plis au milieu de chaque arrondi, sur les quatre côtés
+  assert.equal(plate.folds.length, 4)
+  near(plate.folds[0].flat(), [0, outside - fold.arc / 2, 600, outside - fold.arc / 2])
+  // Encoche du câble (14 × 8 mm) au milieu du rabat du bas, ouverte côté mur
+  near(box(plate.contour.filter(p => p[0] > 290 && p[0] < 310 && p[1] < 0)), [293, y0, 307, y0 + 8])
+})
+
+test('angles : une fois relevés, les rabats voisins ne se touchent pas, même avec un kerf large', () => {
+  for (const kerfMm of [0, 0.2, 0.6]) {
+    for (const radiusMm of [0, 2, 4, 6]) {
+      const { pieces: [plate], fold } = lib.computePieces({ ...M, openings: [square(200, 100, 50)], kerfMm, bend: { radiusMm } })
+      const [part] = [plate.contour]
+      // Partie droite du rabat droit : elle s'arrête avant la face intérieure du rabat du bas (4 mm)
+      const right = part.filter(p => p[0] > plate.bounds[2] - 0.5)
+      const low = Math.min(...right.map(p => p[1])) + kerfMm / 2
+      assert.ok(low >= 4 + 0.29, `rayon ${radiusMm}, kerf ${kerfMm} : ${low}`)
+      // La fente entre l'arrondi du côté et le rabat du bas existe toujours dans le fichier
+      const o = fold.outside
+      assert.ok(part.some(p => Math.abs(p[0] - (600 - o + kerfMm / 2)) < 0.01 && p[1] < o + 1), 'fente absente')
+    }
+  }
+})
+
+test('réglages du pli : perte mesurée appliquée, rayon impossible refusé', () => {
+  const { pieces: [plate] } = lib.computePieces({ ...M, openings: [square(200, 100, 50)], bend: { radiusMm: 4, lossMm: 6 } })
+  near([box(plate.contour)[2] - box(plate.contour)[0]], [628])
+  assert.throws(() => lib.computePieces({ ...M, bend: { radiusMm: 8 } }), /Rayon de pli trop grand/)
 })
 
 test('kerf : pièces agrandies et ouvertures réduites d’un demi-trait, partout', () => {
-  const { pieces: [face, top] } = lib.computePieces({ ...M, openings: [square(200, 100, 50)], holes, kerfMm: 0.2 })
-  near(box(face.contour), [-0.1, -0.1, 600.1, 300.1])
-  near(box(face.openings[0]), [200.1, 100.1, 249.9, 149.9])
-  assert.ok(face.circles.every(c => Math.abs(c.r - 4.9) < 1e-9))
-  near(box(top.contour), [-0.1, -0.1, 600.1, 16.1])
+  const { pieces: [plate] } = lib.computePieces({ ...M, openings: [square(200, 100, 50)], holes, kerfMm: 0.2 })
+  near(box(plate.contour), plate.bounds.map((v, i) => v + (i < 2 ? -0.1 : 0.1)))
+  near(box(plate.openings[0]), [200.1, 100.1, 249.9, 149.9])
+  assert.ok(plate.circles.every(c => Math.abs(c.r - 4.9) < 1e-9))
   assert.throws(() => lib.computePieces({ ...M, kerfMm: 5 }), /Kerf/)
 })
 
-test('bois : façade de 6 mm, bandes de 14 mm', () => {
-  const { pieces, thicknessMm } = lib.computePieces({ width: 40, height: 20, material: 'birch-plywood', openings: [square(100, 80, 20)] })
+test('bois et MDF : pas de pli, façade de 6 mm et quatre bandes de 14 mm', () => {
+  const { pieces, thicknessMm, fold } = lib.computePieces({ ...M, material: 'birch-plywood', openings: [square(100, 80, 20)], kerfMm: 0.2 })
+  assert.equal(fold, null)
   assert.equal(thicknessMm, 6)
-  near(box(pieces[1].contour), [0, 0, 400, 14])
-  near(box(pieces[3].contour), [0, 0, 188, 14])
+  const [face, top, bottom, left, right] = pieces
+  near(box(face.contour), [-0.1, -0.1, 600.1, 300.1])
+  near(box(top.contour), [-0.1, -0.1, 600.1, 14.1])
+  near(box(left.contour), [-0.1, -0.1, 288.1, 14.1]) // entre les bandes du haut et du bas (6 mm chacune)
+  near(box(right.contour), [-0.1, -0.1, 288.1, 14.1])
+  assert.equal(bottom.contour.length, 8)
 })
 
 test('avertissements : morceau qui tombe, découpe au bord, trou de fixation touché, rien à découper', () => {
@@ -63,7 +96,8 @@ test('avertissements : morceau qui tombe, découpe au bord, trou de fixation tou
   const ring = run([square(200, 100, 50), square(210, 110, 30)])
   assert.equal(ring.pieces[0].islands.length, 1)
   assert.match(ring.warnings.join(), /1 morceau de matière se détache /)
-  assert.match(run([square(-10, 100, 50)]).warnings.join(), /bord du panneau/)
+  assert.match(run([square(5, 100, 50)]).warnings.join(), /zone du pli/)
+  assert.match(lib.computePieces({ ...M, material: 'mdf-black', openings: [square(-10, 100, 50)] }).warnings.join(), /bord du panneau/)
   const hit = run([square(25, 25, 40)])
   assert.match(hit.warnings.join(), /trou de fixation/)
   assert.equal(hit.pieces[0].circles.length, 3)
@@ -94,7 +128,7 @@ test('suivi du masque : un disque est retrouvé à quelques centièmes de millim
 })
 
 test('planche : aucune pièce ne se chevauche ; DXF et SVG aux mêmes cotes, contours en dernier', () => {
-  const { pieces } = lib.computePieces({ ...M, openings: [square(200, 100, 50)], holes, kerfMm: 0.2 })
+  const { pieces } = lib.computePieces({ ...M, material: 'mdf-black', openings: [square(200, 100, 50)], holes, kerfMm: 0.2 })
   const placed = lib.layoutPieces(pieces).pieces
   assert.equal(placed.length, 5)
   const boxes = placed.map(p => box(p.contour).map((v, i) => v + (i % 2 ? p.y : p.x)))
@@ -113,4 +147,15 @@ test('planche : aucune pièce ne se chevauche ; DXF et SVG aux mêmes cotes, con
   const svg = lib.toSvg(sheet)
   assert.match(svg, new RegExp(`width="${sheet.width}mm" height="${sheet.height}mm"`))
   assert.equal((svg.match(/<path/g) ?? []).length, 6)
+})
+
+test('plaque pliée : axes des plis sur un calque à part, hors longueur de découpe', () => {
+  const { pieces } = lib.computePieces({ ...M, openings: [square(200, 100, 50)], holes })
+  const sheet = lib.cutSheet(pieces)
+  const folds = sheet.entities.filter(e => e.layer === lib.FOLD_LAYER)
+  assert.equal(folds.length, 4)
+  assert.equal(lib.cutLength(sheet.entities), lib.cutLength(sheet.entities.filter(e => e.layer !== lib.FOLD_LAYER)))
+  const inside = v => v.every(([x, y]) => x >= 0 && y >= 0 && x <= sheet.width && y <= sheet.height)
+  assert.ok(sheet.entities.every(e => inside(e.ring ?? e.line ?? [[e.circle.x, e.circle.y]])))
+  assert.equal(lib.toDxf(sheet).split('\r\n').filter(l => l === 'LINE').length, 4)
 })

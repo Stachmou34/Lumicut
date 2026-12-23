@@ -124,8 +124,8 @@ npx supabase functions delete generate-order-dxf
 ```
 
 Le fichier de découpe se prépare maintenant dans l'admin : fiche d'une commande → « Fichiers de découpe », ou page
-Production pour toutes les commandes à produire. Avant la première découpe, mesure le kerf de ton laser et saisis-le
-dans la fiche.
+Production pour toutes les commandes à produire. Avant la première découpe, mesure le kerf de ton laser et la perte au
+pli de ton acrylique, et saisis-les dans la fiche.
 
 Ce que fait chacune :
 

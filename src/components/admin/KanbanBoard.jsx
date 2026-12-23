@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import JSZip from 'jszip'
 import { useAdminStore, KANBAN_COLUMNS, kanbanColumnOf } from '../../store/adminStore'
-import { orderPanels, prepareCutFiles, cutFileName, downloadBlob, savedKerf } from '../../lib/workshop'
+import { orderPanels, prepareCutFiles, cutFileName, downloadBlob, savedSettings } from '../../lib/workshop'
 import KanbanCard from './KanbanCard'
 import OrderDetailModal from './OrderDetailModal'
 
@@ -11,13 +11,13 @@ import OrderDetailModal from './OrderDetailModal'
 async function downloadCutFiles(orders, onProgress) {
   const panels = orders.filter(o => o.status === 'paid').flatMap(orderPanels)
   const zip = new JSZip()
-  const kerf = savedKerf()
+  const settings = savedSettings()
   const toCheck = []
   for (const [i, panel] of panels.entries()) {
     onProgress(`Panneau ${i + 1} sur ${panels.length}…`)
     await new Promise(r => setTimeout(r, 30)) // laisse s'afficher l'avancement
     try {
-      const files = await prepareCutFiles(panel, kerf)
+      const files = await prepareCutFiles(panel, settings)
       zip.file(cutFileName(panel, files, 'dxf'), files.dxf)
       zip.file(cutFileName(panel, files, 'svg'), files.svg)
       for (const w of files.warnings) toCheck.push(`${panel.key} (${panel.name}) : ${w}`)
