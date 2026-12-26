@@ -253,11 +253,11 @@ function normalizeLighting(data = {}) {
 
 // src/lib/materials.js
 var MATERIALS = [
-  { id: "acrylic-black", label: "Acrylique noir mat", color: "#111", surcharge: 0, popular: true },
-  { id: "acrylic-white", label: "Acrylique blanc", color: "#f0f0f0", surcharge: 0 },
-  { id: "acrylic-smoked", label: "Acrylique fum\xE9", color: "#1a1a3a", surcharge: 10 },
-  { id: "birch-plywood", label: "Contreplaqu\xE9 bouleau", color: "#c8a97a", surcharge: 5 },
-  { id: "mdf-black", label: "MDF peint noir", color: "#1a1a1a", surcharge: 5 }
+  { id: "acrylic-black", label: "Acrylique noir mat", shortLabel: "Noir mat", color: "#111", surcharge: 0, popular: true },
+  { id: "acrylic-white", label: "Acrylique blanc", shortLabel: "Blanc", color: "#f0f0f0", surcharge: 0 },
+  { id: "acrylic-smoked", label: "Acrylique fum\xE9", shortLabel: "Fum\xE9", color: "#1a1a3a", surcharge: 10 },
+  { id: "birch-plywood", label: "Contreplaqu\xE9 bouleau", shortLabel: "Bouleau", color: "#c8a97a", surcharge: 5 },
+  { id: "mdf-black", label: "MDF peint noir", shortLabel: "MDF noir", color: "#1a1a1a", surcharge: 5 }
 ];
 
 // src/lib/computePrice.js

@@ -227,6 +227,19 @@ function StripBandWarning() {
   )
 }
 
+// Choix propres à Philips Hue : modèle, fiche du ruban, ambiance (aussi dans le volet du téléphone)
+export function HueChoices() {
+  const state = useConfiguratorStore()
+  return (
+    <div className="flex flex-col gap-8">
+      <StripBandWarning />
+      <HueModels state={state} onPick={state.setLightModel} />
+      <HuePreview state={state} />
+      <HueSheet lighting={lightingFor(state)} />
+    </div>
+  )
+}
+
 // Étape « Éclairage » : sans couleur (LED blanche incluse) ou ruban Philips Hue
 export default function LightingSelector() {
   const state = useConfiguratorStore()

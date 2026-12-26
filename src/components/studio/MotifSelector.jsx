@@ -18,7 +18,7 @@ const TABS = [
 ]
 
 // Idées de départ de l'onglet « Créer » : motifs générés (découpe vérifiée) et motifs historiques
-function IdeasGrid() {
+export function IdeasGrid() {
   const state = useConfiguratorStore()
   const [category, setCategory] = useState('all')
   const items = category === 'all' ? CATALOG : CATALOG.filter(i => i.category === category)

@@ -23,7 +23,7 @@ export function StripBandNotice({ band, onFixScale, className = '' }) {
         <button
           type="button"
           onClick={() => onFixScale(band.fixScale)}
-          className="self-start px-2 py-1 rounded-md bg-sky-400 text-slate-950 font-semibold hover:bg-sky-300"
+          className="self-start px-3 lg:px-2 py-2.5 lg:py-1 rounded-md bg-sky-400 text-slate-950 font-semibold hover:bg-sky-300"
         >
           Réduire le motif à {band.fixScale} %
         </button>
@@ -68,13 +68,13 @@ export default function FabricationCheck() {
         : '⚠ Découpe fragile par endroits'
 
   return (
-    <div className={`rounded-lg border p-3 text-xs flex flex-col gap-2 transition-opacity ${tone} ${pending ? 'opacity-60' : ''}`}>
+    <div className={`rounded-lg border p-3 text-sm lg:text-xs flex flex-col gap-2 transition-opacity ${tone} ${pending ? 'opacity-60' : ''}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold">{title}</span>
         {status !== 'ok' && (
           <button
             onClick={() => setShowCutCheck(!showCutCheck)}
-            className="flex-shrink-0 px-2 py-1 rounded-md bg-slate-900/60 border border-slate-600 text-slate-200 hover:border-slate-400"
+            className="flex-shrink-0 px-3 lg:px-2 py-2.5 lg:py-1 rounded-md bg-slate-900/60 border border-slate-600 text-slate-200 hover:border-slate-400"
           >
             {showCutCheck ? 'Masquer' : 'Voir sur le panneau'}
           </button>
@@ -103,7 +103,7 @@ export default function FabricationCheck() {
           {textFont !== STENCIL_FONT && (
             <button
               onClick={() => setTextFont(STENCIL_FONT)}
-              className="self-start px-2 py-1 rounded-md bg-amber-400 text-black font-semibold hover:bg-amber-300"
+              className="self-start px-3 lg:px-2 py-2.5 lg:py-1 rounded-md bg-amber-400 text-black font-semibold hover:bg-amber-300"
             >
               Utiliser une police pochoir
             </button>

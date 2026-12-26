@@ -24,7 +24,8 @@ function MenuIcon({ open }) {
   )
 }
 
-export default function Header() {
+// minimal : à la caisse, seulement le logo et le retour au panier, rien qui détourne du paiement
+export default function Header({ minimal = false }) {
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const itemCount = useCartStore(s => s.getItemCount())
@@ -65,7 +66,7 @@ export default function Header() {
         </Link>
 
         {/* Nav centrale */}
-        <nav className="hidden md:flex items-center gap-8">
+        <nav className={`${minimal ? 'hidden' : 'hidden md:flex'} items-center gap-8`}>
           {NAV_LINKS.map(l => {
             // Page ouverte : le lien reste en blanc
             const current = l.to === pathname
@@ -83,22 +84,26 @@ export default function Header() {
         </nav>
 
         {/* Panier + CTA (+ menu sur téléphone) */}
+        {minimal ? (
+          <Link to="/cart" className="-my-2 py-2.5 text-sm text-slate-300 hover:text-white transition-colors">Voir le panier</Link>
+        ) : (
         <div className="flex items-center gap-3">
-          <Link to="/cart" className="relative text-slate-400 hover:text-white transition-colors p-1" aria-label="Panier">
+          <Link to="/cart" className="relative text-slate-300 hover:text-white transition-colors p-2.5 -m-1.5" aria-label="Panier">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
               <line x1="3" y1="6" x2="21" y2="6"/>
               <path d="M16 10a4 4 0 0 1-8 0"/>
             </svg>
             {itemCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-amber-400 text-black text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+              <span className="absolute top-0.5 right-0.5 bg-amber-400 text-black text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
                 {itemCount}
               </span>
             )}
           </Link>
           <Link
             to="/studio"
-            className="bg-amber-400 hover:bg-amber-300 text-black text-sm font-bold px-4 sm:px-5 py-2.5 rounded-full transition-colors shadow-lg shadow-amber-400/20 whitespace-nowrap"
+            // En haut de l'accueil, sur téléphone, le même bouton est déjà juste en dessous
+            className={`${pathname === '/' && !scrolled ? 'hidden sm:block' : ''} bg-amber-400 hover:bg-amber-300 text-black text-sm font-bold px-4 sm:px-5 py-2.5 rounded-full transition-colors shadow-lg shadow-amber-400/20 whitespace-nowrap`}
           >
             Créer mon panneau
           </Link>
@@ -108,11 +113,12 @@ export default function Header() {
             aria-expanded={menuOpen}
             aria-controls="menu-telephone"
             aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-            className="md:hidden -mr-1.5 p-1.5 rounded-full text-slate-200 hover:text-white hover:bg-white/5 transition-colors"
+            className="md:hidden -mr-2.5 p-2.5 rounded-full text-slate-200 hover:text-white hover:bg-white/5 transition-colors"
           >
             <MenuIcon open={menuOpen} />
           </button>
         </div>
+        )}
       </div>
 
       {/* Menu déroulant du téléphone */}

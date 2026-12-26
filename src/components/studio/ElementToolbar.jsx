@@ -21,7 +21,8 @@ function Separator() {
   return <span className="w-px h-5 bg-slate-600 mx-0.5" />
 }
 
-// Barre d'outils flottante au-dessus de l'élément sélectionné (2D et 3D)
+// Barre d'outils flottante au-dessus de l'élément sélectionné (2D et 3D).
+// Sur téléphone, ces réglages sont dans le volet « Personnaliser », avec de grands boutons.
 export default function ElementToolbar({ element }) {
   const s = useConfiguratorStore()
   if (!element) return null
@@ -34,7 +35,7 @@ export default function ElementToolbar({ element }) {
 
   return (
     <div
-      className="flex flex-col gap-1 bg-slate-900/95 border border-slate-600 rounded-xl p-1 shadow-2xl shadow-black/60 text-slate-200 backdrop-blur"
+      className="hidden lg:flex flex-col gap-1 bg-slate-900/95 border border-slate-600 rounded-xl p-1 shadow-2xl shadow-black/60 text-slate-200 backdrop-blur"
       onPointerDown={e => e.stopPropagation()}
       onClick={e => e.stopPropagation()}
       onDoubleClick={e => e.stopPropagation()}

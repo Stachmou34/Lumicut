@@ -122,6 +122,7 @@ export const useConfiguratorStore = create((set, get) => ({
   motifRotation: 0,
   motifMirrorH: false,
   motifMirrorV: false,
+  textRoom: null, // place laissée au texte par le motif (lib/textRoom) : { motifScale, motifY, base }
   setMotifTransform: (t) => set(t),
   resetMotifTransform: () => set({ motifScale: 90, motifX: 0, motifY: 0, motifRotation: 0, motifMirrorH: false, motifMirrorV: false }),
 

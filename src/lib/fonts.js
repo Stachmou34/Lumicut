@@ -7,9 +7,10 @@
 export const DEFAULT_FONT = 'Saira Stencil One'
 
 // load : feuille de style de la police (absente : déjà dans la page, voir main.jsx)
+// stencil : police pochoir, l'intérieur des lettres (O, A, e) tient toujours à la découpe
 export const FONTS = [
-  { id: 'Saira Stencil One', label: 'Pochoir moderne ✓' },
-  { id: 'Stardos Stencil', label: 'Pochoir classique ✓' },
+  { id: 'Saira Stencil One', label: 'Pochoir moderne ✓', stencil: true },
+  { id: 'Stardos Stencil', label: 'Pochoir classique ✓', stencil: true },
   { id: 'Inter',           label: 'Moderne Sans',     load: () => import('@fontsource/inter/400.css') },
   { id: 'Playfair Display',label: 'Serif Élégant',    load: () => import('@fontsource/playfair-display/400.css') },
   { id: 'Dancing Script',  label: 'Script Manuscrit', load: () => import('@fontsource/dancing-script/400.css') },

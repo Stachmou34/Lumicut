@@ -11,10 +11,12 @@ import StudioActions from '../components/studio/StudioActions'
 import AIAdvisor from '../components/studio/AIAdvisor'
 import StepNav from '../components/studio/StepNav'
 import StepPanel from '../components/studio/StepPanel'
-import { PoseStageSlot } from '../components/studio/StripInstallPreview'
+import MobileStudio from '../components/studio/mobile/MobileStudio'
 import { hasWebGL } from '../lib/panelMaterials'
 import { ROOMS } from '../lib/rooms'
 import { STUDIO_STEPS, stepIndex, getStep } from '../lib/studioSteps'
+import { desktopStepId } from '../lib/mobileSteps'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { useCutCheckSync } from '../lib/useCutCheckSync'
 import { useEditorShortcuts } from '../lib/useEditorShortcuts'
 import { useLibrarySync } from '../lib/library/useLibrarySync'
@@ -88,13 +90,15 @@ function CartLink() {
   )
 }
 
-// Studio : configurateur étape par étape. Aperçu en grand, choix de l'étape à droite (en dessous sur mobile).
+// Studio : configurateur étape par étape. Sur ordinateur, aperçu en grand et choix de l'étape à droite.
+// Sur téléphone et petite tablette, un parcours à part, plus court (MobileStudio).
 export default function Studio() {
   const { ambiance, setAmbiance, previewMode, setPreviewMode, openDesign } = useConfiguratorStore()
   // L'étape ouverte est notée avec la page : on la retrouve en actualisant ou en revenant du panier
   const location = useLocation()
   const navigate = useNavigate()
-  const step = getStep(location.state?.step).id
+  const step = getStep(desktopStepId(location.state?.step)).id
+  const desktop = useMediaQuery('(min-width: 1024px)')
   const setStep = id => navigate('/studio', { replace: true, state: { step: id } })
   // Étapes déjà ouvertes : cochées dans la barre d'étapes
   const [visited, setVisited] = useState(() => new Set(STUDIO_STEPS.slice(0, stepIndex(step) + 1).map(s => s.id)))
@@ -109,12 +113,6 @@ export default function Studio() {
   // Motif de la bibliothèque : chargement de son SVG (y compris depuis un lien partagé)
   useLibrarySync()
   const show3D = webgl && previewMode === '3d'
-  // Étape Éclairage sur téléphone : l'aperçu montre d'abord la pose du ruban (animation), qui reste
-  // visible pendant les choix ; un bouton ramène à la 3D. poseSlot : emplacement du dessin.
-  const [poseSlot, setPoseSlot] = useState(null)
-  const [poseView, setPoseView] = useState(true)
-  const poseStep = step === 'led'
-  useEffect(() => { if (poseStep) setPoseView(true) }, [poseStep])
   const [sharedBanner, setSharedBanner] = useState(false)
 
   const goTo = id => {
@@ -139,9 +137,11 @@ export default function Studio() {
     } catch {}
   }, [])
 
+  if (!desktop) return <MobileStudio sharedBanner={sharedBanner} onCloseBanner={() => setSharedBanner(false)} />
+
   return (
     <div className="flex flex-col h-dvh overflow-hidden bg-slate-950 text-slate-100">
-      {/* En-tête : logo, étapes, galerie et panier (les étapes passent sur une 2e ligne sur mobile) */}
+      {/* En-tête : logo, étapes, galerie et panier */}
       <header className="flex-shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-x-4 px-4 lg:px-6 bg-slate-900 border-b border-slate-800">
         <Link to="/" className="py-3 text-amber-400 font-bold text-lg tracking-tight">LumiCut</Link>
         <div className="order-last lg:order-none w-full lg:w-auto lg:flex-1 min-w-0 pb-1.5 lg:pb-0">
@@ -188,37 +188,10 @@ export default function Studio() {
             ) : (
               <PanelPreview />
             )}
-            {poseStep && (
-              <div className="lg:hidden">
-                <AnimatePresence>
-                  {poseView && (
-                    <motion.div
-                      key="pose"
-                      className="absolute inset-0 z-10"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.25 }}
-                    >
-                      <div ref={setPoseSlot} className="absolute inset-0 bg-slate-950" />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-                <button
-                  type="button"
-                  onClick={() => setPoseView(v => !v)}
-                  className="absolute bottom-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-slate-900/85 backdrop-blur border border-slate-600 px-3.5 py-2 text-xs font-medium text-slate-100 shadow-lg shadow-black/40"
-                >
-                  {poseView ? (show3D ? 'Voir en 3D' : 'Voir l’aperçu') : 'Voir la pose du ruban'}
-                </button>
-              </div>
-            )}
           </div>
         </section>
 
-        <PoseStageSlot.Provider value={poseStep && poseView ? poseSlot : null}>
-          <StepPanel step={step} onStep={goTo} onAskAdvisor={() => setAdvisorOpen(true)} />
-        </PoseStageSlot.Provider>
+        <StepPanel step={step} onStep={goTo} onAskAdvisor={() => setAdvisorOpen(true)} />
       </div>
 
       <AIAdvisor open={advisorOpen} onClose={() => setAdvisorOpen(false)} />

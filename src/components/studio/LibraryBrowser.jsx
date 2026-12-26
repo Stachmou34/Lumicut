@@ -38,8 +38,9 @@ function CreditLine({ entry }) {
   )
 }
 
-// Catalogue : la bibliothèque de motifs réels, par thème, avec recherche
-export default function LibraryBrowser() {
+// Catalogue : la bibliothèque de motifs réels, par thème, avec recherche.
+// onIdeas (téléphone) : bouton « Idées » à côté de la recherche
+export default function LibraryBrowser({ onIdeas }) {
   const motifId = useConfiguratorStore(s => s.motifId)
   const generatorName = useConfiguratorStore(s => s.generatorName)
   const ledColor = useConfiguratorStore(s => s.ledColor)
@@ -92,28 +93,37 @@ export default function LibraryBrowser() {
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex gap-2">
       <input
         type="search"
         value={query}
         onChange={e => setQuery(e.target.value)}
-        placeholder="Rechercher : cerf, lune, Paris, lotus…"
-        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-400"
+        placeholder="Rechercher : cerf, lune, Paris…"
+        aria-label="Rechercher un motif"
+        className="flex-1 min-w-0 h-11 lg:h-auto bg-slate-800/60 lg:bg-slate-900 border border-slate-700 rounded-full lg:rounded-lg px-4 lg:px-3 py-2 text-base lg:text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-400"
       />
+      {onIdeas && (
+        <button type="button" onClick={onIdeas} className="h-11 px-4 flex-shrink-0 rounded-full border border-slate-700 bg-slate-800/60 text-sm font-medium text-amber-300">
+          ✨ Idées
+        </button>
+      )}
+      </div>
 
-      <div className="flex gap-1 flex-wrap">
+      {/* Thèmes : une seule ligne à faire glisser sur téléphone */}
+      <div className="-mx-4 px-4 lg:mx-0 lg:px-0 flex gap-1.5 lg:gap-1 overflow-x-auto [scrollbar-width:none] lg:flex-wrap">
         {[{ id: 'all', label: 'Tous' }, ...(index?.categories ?? []), { id: 'cartes', label: 'Cartes' }].map(c => (
           <button
             key={c.id}
             onClick={() => setCategory(c.id)}
-            className={`px-2 py-0.5 rounded-full text-[11px] transition-colors ${category === c.id ? 'bg-amber-500 text-black font-semibold' : 'bg-slate-700 text-slate-400 hover:bg-slate-600'}`}
+            className={`flex-shrink-0 h-10 lg:h-auto px-3.5 lg:px-2 lg:py-0.5 rounded-full text-sm lg:text-[11px] whitespace-nowrap transition-colors ${category === c.id ? 'bg-amber-500 text-black font-semibold' : 'bg-slate-700 text-slate-400 hover:bg-slate-600'}`}
           >
             {c.label}
-            {counts[c.id] ? <span className="opacity-60"> {counts[c.id]}</span> : null}
+            {counts[c.id] ? <span className="hidden lg:inline opacity-60"> {counts[c.id]}</span> : null}
           </button>
         ))}
       </div>
 
-      {selected && <CreditLine entry={selected} />}
+      {selected && <div className="hidden lg:block"><CreditLine entry={selected} /></div>}
 
       {!index && <p className="text-xs text-slate-500">Chargement de la bibliothèque…</p>}
 
@@ -140,16 +150,16 @@ export default function LibraryBrowser() {
       )}
 
       {category !== 'cartes' && (
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-2 lg:gap-1.5">
           {items.slice(0, limit).map(m => (
             <button
               key={m.id}
               onClick={() => selectLibraryMotif(m)}
               title={`${m.name} — ${m.credit.author} (${m.credit.origin})`}
-              className={`rounded-md overflow-hidden border text-left transition-all ${selectedId === m.id ? 'border-amber-400 shadow shadow-amber-400/20' : 'border-slate-700 hover:border-slate-500'}`}
+              className={`rounded-xl lg:rounded-md overflow-hidden border text-left transition-all ${selectedId === m.id ? 'border-amber-400 ring-1 ring-amber-400 lg:ring-0 shadow shadow-amber-400/20' : 'border-slate-700 hover:border-slate-500'}`}
             >
               <LibraryThumb id={m.id} color={ledColor} />
-              <div className="px-1 py-0.5 text-[10px] text-slate-300 bg-slate-800 truncate">{m.name}</div>
+              <div className="px-2 lg:px-1 py-1.5 lg:py-0.5 text-xs lg:text-[10px] text-slate-300 bg-slate-800 truncate">{m.name}</div>
             </button>
           ))}
         </div>

@@ -1,9 +1,10 @@
 import { useConfiguratorStore } from '../../store/configuratorStore'
 import { motion } from 'framer-motion'
 import { SCALE_LIMITS } from '../../lib/panelEditing'
+import { useTextRoom } from '../../lib/useTextRoom'
 import { FONTS, loadFontSheet } from '../../lib/fonts'
 
-function Slider({ label, value, min, max, step, unit, onChange }) {
+export function Slider({ label, value, min, max, step, unit, onChange }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex justify-between text-xs">
@@ -31,6 +32,8 @@ export default function TextEditor() {
     textPosition, setTextPosition,
     material,
   } = useConfiguratorStore()
+
+  useTextRoom()
 
   const thickness = material.includes('3') ? 3 : 6
   const minFontSize = thickness === 3 ? 18 : 14

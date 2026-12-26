@@ -50,7 +50,7 @@ export function Segmented({ options, value, onChange, label }) {
           type="button"
           onClick={() => onChange(o.id)}
           aria-pressed={value === o.id}
-          className={`flex-1 py-2 px-2 rounded-full text-sm font-medium transition-colors ${
+          className={`flex-1 py-2.5 lg:py-2 px-2 rounded-full text-sm font-medium transition-colors ${
             value === o.id ? 'bg-slate-100 text-slate-900 shadow' : 'text-slate-400 hover:text-slate-200'
           }`}
         >

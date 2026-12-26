@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, forwardRef } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -15,7 +15,7 @@ import { shippingLabel } from '../lib/shippingCalc'
 import { quoteOrder } from '../lib/orderPricing'
 import { materialLabel } from '../lib/materials'
 import { isPersonalised, WITHDRAWAL_DAYS } from '../lib/withdrawal'
-import { createOrder, orderItemsFromCart, rememberOrder, resetCheckoutId } from '../lib/createOrder'
+import { createOrder, orderItemsFromCart, rememberOrder, resetCheckoutId, rememberCustomer, savedCustomer } from '../lib/createOrder'
 import { getStripe } from '../lib/stripeClient'
 import Header from '../components/shared/Header'
 import PanelThumb from '../components/shared/PanelThumb'
@@ -42,7 +42,7 @@ const STEPS = ['Coordonnées', 'Récapitulatif', 'Paiement']
 
 function StepIndicator({ current }) {
   return (
-    <div className="flex items-center justify-center gap-0 mb-10">
+    <div className="flex items-center justify-center gap-0 mb-6 sm:mb-10">
       {STEPS.map((label, i) => {
         const step = i + 1
         const done    = step < current
@@ -97,7 +97,8 @@ const Input = forwardRef(function Input({ className = '', ...props }, ref) {
     <input
       ref={ref}
       className={[
-        'w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2.5 text-sm text-white',
+        // 16 px au moins sur téléphone : en dessous, l'iPhone zoome dans la page à chaque champ
+        'w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-3 sm:py-2.5 text-base sm:text-sm text-white',
         'placeholder-slate-500 focus:outline-none focus:border-amber-400 transition-colors',
         className,
       ].join(' ')}
@@ -111,6 +112,7 @@ function StepAddress({ customer, onNext }) {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(addressSchema),
@@ -120,6 +122,8 @@ function StepAddress({ customer, onNext }) {
       address1: '', address2: '', postalCode: '', city: '', country: 'FR',
     },
   })
+  // Complément d'adresse : rarement utile, il ne prend de la place que si on le demande
+  const [more, setMore] = useState(Boolean(customer?.address2))
 
   return (
     <motion.form
@@ -143,7 +147,7 @@ function StepAddress({ customer, onNext }) {
         <Input type="email" placeholder="jean@exemple.fr" autoComplete="email" {...register('email')} />
       </Field>
 
-      <Field label="Téléphone" error={errors.phone?.message}>
+      <Field label="Téléphone (facultatif, pour le livreur)" error={errors.phone?.message}>
         <Input type="tel" placeholder="+33 6 12 34 56 78" autoComplete="tel" {...register('phone')} />
       </Field>
 
@@ -151,13 +155,19 @@ function StepAddress({ customer, onNext }) {
         <Input placeholder="12 rue de la Paix" autoComplete="shipping address-line1" {...register('address1')} />
       </Field>
 
-      <Field label="Complément d'adresse" error={errors.address2?.message}>
-        <Input placeholder="Appartement, étage…" autoComplete="shipping address-line2" {...register('address2')} />
-      </Field>
+      {more ? (
+        <Field label="Complément d'adresse" error={errors.address2?.message}>
+          <Input autoFocus={!customer?.address2} placeholder="Appartement, étage…" autoComplete="shipping address-line2" {...register('address2')} />
+        </Field>
+      ) : (
+        <button type="button" onClick={() => setMore(true)} className="self-start -my-2 py-2.5 text-sm text-amber-400 hover:text-amber-300">
+          + Appartement, étage, bâtiment…
+        </button>
+      )}
 
       <div className="grid grid-cols-2 gap-4">
         <Field label="Code postal *" error={errors.postalCode?.message}>
-          <Input placeholder="75001" autoComplete="shipping postal-code" {...register('postalCode')} />
+          <Input placeholder="75001" inputMode={watch('country') === 'OTHER' ? 'text' : 'numeric'} autoComplete="shipping postal-code" {...register('postalCode')} />
         </Field>
         <Field label="Ville *" error={errors.city?.message}>
           <Input placeholder="Paris" autoComplete="shipping address-level2" {...register('city')} />
@@ -166,7 +176,7 @@ function StepAddress({ customer, onNext }) {
 
       <Field label="Pays *" error={errors.country?.message}>
         <select
-          className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 transition-colors"
+          className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-3 sm:py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-amber-400 transition-colors"
           autoComplete="shipping country"
           {...register('country')}
         >
@@ -246,7 +256,7 @@ function StepRecap({ customer, onBack, onNext }) {
           </div>
           <button
             onClick={onBack}
-            className="text-xs text-amber-400 hover:text-amber-300 transition-colors"
+            className="-m-3 p-3 text-sm sm:text-xs text-amber-400 hover:text-amber-300 transition-colors"
           >
             Modifier
           </button>
@@ -324,12 +334,12 @@ function StepRecap({ customer, onBack, onNext }) {
         <p className="text-red-400 text-sm text-center bg-red-400/10 rounded-lg p-3">{error}</p>
       )}
 
-      <label className="flex items-start gap-3 text-sm text-slate-300 cursor-pointer">
+      <label className="flex items-start gap-3 py-1 text-sm text-slate-300 cursor-pointer">
         <input
           type="checkbox"
           checked={accepted}
           onChange={e => setAccepted(e.target.checked)}
-          className="mt-0.5 w-4 h-4 accent-amber-400"
+          className="mt-0.5 w-6 h-6 sm:w-4 sm:h-4 flex-shrink-0 accent-amber-400"
         />
         <span>
           J’ai lu et j’accepte les{' '}
@@ -348,7 +358,7 @@ function StepRecap({ customer, onBack, onNext }) {
 
       <button
         onClick={onBack}
-        className="text-center text-xs text-slate-500 hover:text-slate-300 transition-colors"
+        className="py-2.5 text-center text-sm sm:text-xs text-slate-400 hover:text-slate-300 transition-colors"
       >
         ← Modifier mes coordonnées
       </button>
@@ -455,7 +465,7 @@ function StepPayment({ order, email, onBack }) {
 
       <button
         onClick={onBack}
-        className="text-center text-xs text-slate-500 hover:text-slate-300 transition-colors"
+        className="py-2.5 text-center text-sm sm:text-xs text-slate-400 hover:text-slate-300 transition-colors"
       >
         ← Retour au récapitulatif
       </button>
@@ -466,9 +476,15 @@ function StepPayment({ order, email, onBack }) {
 // ─── Page Checkout ──────────────────────────────────────────────────────────
 export default function Checkout() {
   const items       = useCartStore(s => s.items)
-  const [step, setStep]         = useState(1)
-  const [customer, setCustomer] = useState(null)
+  const [customer, setCustomer] = useState(savedCustomer)
   const [order, setOrder]       = useState(null)
+  // L'étape est notée dans l'historique : le bouton « retour » du téléphone revient à l'étape d'avant,
+  // au lieu de quitter la caisse et de perdre l'adresse. Page actualisée pendant le paiement : récapitulatif.
+  const { state } = useLocation()
+  const navigate = useNavigate()
+  const wanted = state?.step ?? 1
+  const step = wanted >= 3 && order ? 3 : wanted >= 2 && customer ? 2 : 1
+  const openStep = n => navigate('/checkout', { state: { step: n } })
 
   // Chaque étape s'ouvre en haut de la page
   useEffect(() => { window.scrollTo(0, 0) }, [step])
@@ -480,26 +496,21 @@ export default function Checkout() {
 
   function handleAddressNext(data) {
     setCustomer(data)
-    setStep(2)
+    rememberCustomer(data)
+    openStep(2)
   }
 
   function handleRecapNext(createdOrder) {
     setOrder(createdOrder)
-    setStep(3)
+    openStep(3)
   }
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
-      <Header />
+      <Header minimal />
 
-      <div className="max-w-xl mx-auto px-6 pt-28 pb-20">
-        {/* Logo / Titre */}
-        <div className="mb-8 text-center">
-          <Link to="/" className="text-amber-400 font-black text-xl tracking-tight">
-            LumiCut
-          </Link>
-          <h1 className="text-2xl font-bold mt-2">Finaliser la commande</h1>
-        </div>
+      <div className="max-w-xl mx-auto px-4 sm:px-6 pt-20 sm:pt-28 pb-12 sm:pb-20">
+        <h1 className="mb-5 sm:mb-8 text-center text-2xl font-bold">Finaliser la commande</h1>
 
         <StepIndicator current={step} />
 
@@ -511,7 +522,7 @@ export default function Checkout() {
             <StepRecap
               key="step-2"
               customer={customer}
-              onBack={() => setStep(1)}
+              onBack={() => navigate(-1)}
               onNext={handleRecapNext}
             />
           )}
@@ -520,7 +531,7 @@ export default function Checkout() {
               key="step-3"
               order={order}
               email={customer?.email}
-              onBack={() => setStep(2)}
+              onBack={() => navigate(-1)}
             />
           )}
         </AnimatePresence>

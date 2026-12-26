@@ -48,7 +48,7 @@ function useAvailableArea(ref) {
   return area
 }
 
-export default function PanelPreview() {
+export default function PanelPreview({ editable = true }) {
   const containerRef = useRef(null)
   const area = useAvailableArea(containerRef)
   const state = useConfiguratorStore()
@@ -254,7 +254,7 @@ export default function PanelPreview() {
           )}
         </AnimatePresence>
       </motion.div>
-      <EditorOverlay2D design={design} previewW={previewW} previewH={previewH} vb={drawing.vb} />
+      {editable && <EditorOverlay2D design={design} previewW={previewW} previewH={previewH} vb={drawing.vb} />}
       </div>
 
       {/* Wall streak (night only) */}

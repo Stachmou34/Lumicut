@@ -39,8 +39,9 @@ export default function MotifAdjuster() {
   return (
     <div className="flex flex-col gap-4">
       {!fullPanel && (
-        <div className="flex justify-end -mt-1">
-          <button onClick={resetMotifTransform} className="text-sm text-amber-400 hover:text-amber-300 transition-colors">
+        <div className="flex items-center justify-between lg:justify-end gap-3 -mt-1">
+          <p className="lg:hidden text-sm text-slate-400">Glissez le motif sur l’aperçu.</p>
+          <button onClick={resetMotifTransform} className="py-2.5 lg:py-0 text-sm text-amber-400 hover:text-amber-300 transition-colors">
             Recentrer ↺
           </button>
         </div>
@@ -54,8 +55,10 @@ export default function MotifAdjuster() {
       ) : (
         <>
           <Slider label="Échelle" value={motifScale} min={SCALE_LIMITS.motif[0]} max={SCALE_LIMITS.motif[1]} step={1} unit="%" onChange={set('motifScale')} />
-          <Slider label="Position X" value={motifX} min={xMin} max={xMax} step={1} unit="" onChange={set('motifX')} />
-          <Slider label="Position Y" value={motifY} min={yMin} max={yMax} step={1} unit="" onChange={set('motifY')} />
+          <div className="hidden lg:flex flex-col gap-4">
+            <Slider label="Position X" value={motifX} min={xMin} max={xMax} step={1} unit="" onChange={set('motifX')} />
+            <Slider label="Position Y" value={motifY} min={yMin} max={yMax} step={1} unit="" onChange={set('motifY')} />
+          </div>
           <Slider label="Rotation" value={motifRotation} min={0} max={360} step={15} unit="°" onChange={set('motifRotation')} />
         </>
       )}
@@ -64,20 +67,20 @@ export default function MotifAdjuster() {
       <div className="flex gap-2">
         <button
           onClick={() => setMotifTransform({ motifMirrorH: !motifMirrorH })}
-          className={`flex-1 py-2 text-sm rounded-full border transition-colors ${motifMirrorH ? 'bg-amber-400/15 text-amber-300 border-amber-400/50' : 'bg-slate-800/60 text-slate-300 border-slate-700 hover:border-slate-500'}`}
+          className={`flex-1 py-3 lg:py-2 text-sm rounded-full border transition-colors ${motifMirrorH ? 'bg-amber-400/15 text-amber-300 border-amber-400/50' : 'bg-slate-800/60 text-slate-300 border-slate-700 hover:border-slate-500'}`}
         >
           ↔ Miroir H
         </button>
         <button
           onClick={() => setMotifTransform({ motifMirrorV: !motifMirrorV })}
-          className={`flex-1 py-2 text-sm rounded-full border transition-colors ${motifMirrorV ? 'bg-amber-400/15 text-amber-300 border-amber-400/50' : 'bg-slate-800/60 text-slate-300 border-slate-700 hover:border-slate-500'}`}
+          className={`flex-1 py-3 lg:py-2 text-sm rounded-full border transition-colors ${motifMirrorV ? 'bg-amber-400/15 text-amber-300 border-amber-400/50' : 'bg-slate-800/60 text-slate-300 border-slate-700 hover:border-slate-500'}`}
         >
           ↕ Miroir V
         </button>
       </div>
 
       {/* Direction pad (inutile pour un motif pleine surface) */}
-      <div className={`flex flex-col items-center gap-1 ${fullPanel ? 'hidden' : ''}`}>
+      <div className={`flex-col items-center gap-1 ${fullPanel ? 'hidden' : 'hidden lg:flex'}`}>
         <button
           onClick={() => move(0, -2)}
           className="w-8 h-8 bg-slate-700 hover:bg-slate-600 rounded text-slate-300 text-sm transition-colors"

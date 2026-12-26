@@ -4,6 +4,7 @@ import { callFunction } from './serverApi'
 // et le paiement retrouve la même commande et le même paiement au lieu d'en créer de nouveaux.
 const CHECKOUT_KEY = 'lumicut_checkout_id'
 const LAST_ORDER_KEY = 'lumicut_last_order'
+const CUSTOMER_KEY = 'lumicut_customer'
 
 function storage() {
   try {
@@ -36,6 +37,23 @@ export function getCheckoutId() {
 // Après un paiement abouti : le prochain passage en caisse sera une nouvelle commande
 export function resetCheckoutId() {
   storage()?.removeItem(CHECKOUT_KEY)
+  storage()?.removeItem(CUSTOMER_KEY)
+}
+
+// Coordonnées gardées dans l'onglet jusqu'au paiement : un téléphone recharge souvent la page
+// quand on passe par l'application de sa banque
+export function rememberCustomer(customer) {
+  try {
+    storage()?.setItem(CUSTOMER_KEY, JSON.stringify(customer))
+  } catch { /* mémoire refusée : il faudra les ressaisir en cas de rechargement */ }
+}
+
+export function savedCustomer() {
+  try {
+    return JSON.parse(storage()?.getItem(CUSTOMER_KEY) ?? 'null')
+  } catch {
+    return null
+  }
 }
 
 // Articles envoyés au serveur : les configurations et le dessin du motif (jamais de prix, il les recalcule)

@@ -111,7 +111,7 @@ function localShot(id, { W, H, gap, thickness, d, design, exploded, ceiling, fix
 }
 
 // Caméra orbitale bridée + transitions douces vers les cadrages prédéfinis ou les plans de travail
-function CameraRig({ request, placement, mount, room, panelW, panelH, gap, thickness, design, exploded, mountingId }) {
+function CameraRig({ request, compact, placement, mount, room, panelW, panelH, gap, thickness, design, exploded, mountingId }) {
   const ref = useRef()
   const { size, camera, scene } = useThree()
   const limits = LIMITS[placement] ?? LIMITS.wall
@@ -143,7 +143,7 @@ function CameraRig({ request, placement, mount, room, panelW, panelH, gap, thick
     // Recul nécessaire pour cadrer le panneau avec une marge (fov vertical de la caméra)
     const half = Math.tan((camera.fov * Math.PI) / 360)
     const aspect = size.width / Math.max(1, size.height)
-    const d = Math.max((panelH * 1.9) / 2 / half, (panelW * 1.5) / 2 / half / aspect, 1.1)
+    const d = Math.max((panelH * 1.9) / 2 / half, (panelW * (compact ? 1.3 : 1.5)) / 2 / half / aspect, compact ? 0.8 : 1.1)
     const maxZ = ROOM_SIZE.depth - 0.25
     const ceiling = placement !== 'wall'
     let id = request.id
@@ -188,7 +188,9 @@ function CameraRig({ request, placement, mount, room, panelW, panelH, gap, thick
       if (id === 'face') c.setLookAt(0, cy, Math.min(d, maxZ), 0, cy, cz, true)
       if (id === 'angle') c.setLookAt(d * 0.5, cy + 0.05, Math.min(d * 0.87, maxZ), 0, cy, cz, true)
       if (id === 'detail') c.setLookAt(panelW * 0.15 + 0.1, cy + panelH * 0.12, 0.45, panelW * 0.12, cy + panelH * 0.05, cz, true)
-      if (id === 'room') c.setLookAt(1.3, 1.6, Math.min(maxZ, Math.max(5, d * 2.2)), 0, cy - 0.45, 0.4, true)
+      // Téléphone : plus près, sinon le panneau n'est qu'un timbre dans la pièce
+      if (id === 'room' && compact) c.setLookAt(0.8, 1.55, Math.min(maxZ, Math.max(2.6, d * 1.9)), 0, cy - 0.2, 0.2, true)
+      else if (id === 'room') c.setLookAt(1.3, 1.6, Math.min(maxZ, Math.max(5, d * 2.2)), 0, cy - 0.45, 0.4, true)
       return
     }
     // Plafond / suspendu : on regarde vers le haut, sans descendre sous 0,4 m.
@@ -297,7 +299,7 @@ function FlipToBack({ value, pivot, reach, children }) {
 }
 
 // Panneau + quincaillerie + câbles, avec les animations de vue éclatée et de dos du panneau
-function PanelAssembly({ s, design, mount, room, placement, gap, thickness, hollow, backView, onLightStats }) {
+function PanelAssembly({ s, design, mount, room, placement, gap, thickness, hollow, backView, editable, onLightStats }) {
   const explodedOn = s.exploded && placement !== 'pendant'
   const explode = useDamped(explodedOn ? 1 : 0, 4)
   const flip = useDamped(backView ? 1 : 0, 2.6)
@@ -344,7 +346,7 @@ function PanelAssembly({ s, design, mount, room, placement, gap, thickness, holl
           </FlipToBack>
         </ExplodeOffset>
         {/* Édition directe à la souris (désactivée en vue éclatée et quand le panneau est retourné) */}
-        {!explodedOn && !away && <PanelEditor3D design={design} gap={gap} thickness={thickness} />}
+        {editable && !explodedOn && !away && <PanelEditor3D design={design} gap={gap} thickness={thickness} />}
         <Fixings
           widthCm={design.width}
           heightCm={design.height}
@@ -393,9 +395,12 @@ function physicalStatus(progress, active) {
 // Vue 3D du studio : le panneau configuré, posé dans la pièce choisie.
 // focus = étape ouverte dans le studio (la caméra prend son cadrage si le mode auto est actif) ;
 // focusTick change à chaque changement d'étape, même vers l'étape ouverte, pour recadrer.
-export default function Studio3D({ focus, focusTick = 0 }) {
+// compact (téléphone) : aucune commande par-dessus la vue, tout est piloté par le studio : shot (cadrage),
+// view ({ id, n } : angle demandé), editable (déplacer le motif au doigt), physicalOn (lumière réelle).
+export default function Studio3D({ focus, focusTick = 0, compact = false, shot = null, view = null, editable = true, physicalOn = false }) {
+  const stepShot = shot ?? getStep(focus).shot
   const s = useConfiguratorStore()
-  const [request, setRequest] = useState({ id: getStep(focus).shot, n: 0 })
+  const [request, setRequest] = useState({ id: stepShot, n: 0 })
   const [autoCamera, setAutoCamera] = useState(true)
   const glRef = useRef(null)
   const isNight = s.dayNight === 'night'
@@ -443,7 +448,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
   // physicalChoice : choix du client (null tant qu'il n'a pas touché au bouton)
   const [physicalChoice, setPhysicalChoice] = useState(null)
   const [physicalAuto, setPhysicalAuto] = useState(false)
-  const physical = physicalChoice ?? physicalAuto
+  const physical = compact ? physicalOn : physicalChoice ?? physicalAuto
   const [ptProgress, setPtProgress] = useState(null)
   const composerRef = useRef(null)
   // Coupée pendant l'édition à la souris et quand la surbrillance du contrôle est affichée (repères du rendu temps réel)
@@ -457,13 +462,17 @@ export default function Studio3D({ focus, focusTick = 0 }) {
 
   // La caméra suit l'étape ouverte, et la vue éclatée se regarde de près
   useEffect(() => {
-    if (autoCamera && focus) setRequest({ id: getStep(focus).shot, n: Date.now() })
-  }, [focus, focusTick, autoCamera])
+    if (autoCamera && focus) setRequest({ id: stepShot, n: Date.now() })
+  }, [focus, focusTick, autoCamera, shot]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Angle choisi dans le volet « Aperçu » du téléphone
+  useEffect(() => {
+    if (view?.n) setRequest({ id: view.id, n: Date.now() })
+  }, [view?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   // Sélection d'un élément à la souris : la caméra se place de face pour l'éditer
   useEffect(() => {
     if (!autoCamera || !s.selectedElement) return
     setRequest(r => {
-      const target = s.selectedElement === 'text' ? 'text' : 'face'
+      const target = s.selectedElement === 'text' && !compact ? 'text' : 'face'
       return r.id === target ? r : { id: target, n: Date.now() }
     })
   }, [s.selectedElement, autoCamera])
@@ -490,7 +499,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
     if (firstBack.current) { firstBack.current = false; return }
     if (backView) setRequest({ id: 'back', n: Date.now() })
     // Retour au mur : plan de l'étape, sauf si un autre cadrage a été choisi entre-temps
-    else setRequest(r => (r.id === 'back' ? { id: getStep(focus).shot, n: Date.now() } : r))
+    else setRequest(r => (r.id === 'back' ? { id: stepShot, n: Date.now() } : r))
   }, [backView]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Capture PNG de la vue courante (servira aussi de vignette panier / commande)
@@ -509,7 +518,8 @@ export default function Studio3D({ focus, focusTick = 0 }) {
     <div className="relative w-full h-full bg-slate-950">
       <Canvas
         shadows
-        dpr={[1, 2]}
+        // Téléphone : un peu moins de pixels, pour une vue qui reste fluide sous le doigt
+        dpr={compact ? [1, 1.5] : [1, 2]}
         frameloop="demand"
         gl={{ preserveDrawingBuffer: true, antialias: true }}
         camera={{ fov: 35, position: [0, 1.5, 3], near: 0.01, far: 40 }}
@@ -542,10 +552,12 @@ export default function Studio3D({ focus, focusTick = 0 }) {
             thickness={thickness}
             hollow={hollow}
             backView={backView && canShowBack}
+            editable={editable}
             onLightStats={setLightStats}
           />
           <CameraRig
             request={request}
+            compact={compact}
             placement={placement}
             mount={mount}
             room={room}
@@ -572,6 +584,8 @@ export default function Studio3D({ focus, focusTick = 0 }) {
         </Suspense>
       </Canvas>
 
+      {/* Commandes par-dessus la vue : seulement sur grand écran */}
+      {!compact && <>
       {/* Emplacement de pose + cadrages */}
       <div className="absolute top-3 left-3 flex flex-wrap gap-2 pr-3 sm:pr-28">
         {/* Sur mobile, l'emplacement se choisit à l'étape Pose : on garde la place pour la vue */}
@@ -701,6 +715,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
       <p className="absolute bottom-3 right-3 text-[10px] text-slate-500 hidden md:block">
         Glisser pour tourner · molette pour zoomer
       </p>
+      </>}
     </div>
   )
 }

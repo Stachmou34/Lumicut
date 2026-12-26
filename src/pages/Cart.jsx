@@ -79,8 +79,8 @@ export default function Cart() {
     <div className="min-h-screen bg-slate-950 text-white">
       <Header />
 
-      <div className="max-w-2xl mx-auto px-6 pt-28 pb-20">
-        <h1 className="text-2xl font-bold mb-8">Votre panier</h1>
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-12 sm:pb-20">
+        <h1 className="text-2xl font-bold mb-5 sm:mb-8">Votre panier</h1>
 
         {items.length === 0 ? (
           <div className="text-center py-24">
@@ -137,7 +137,7 @@ export default function Cart() {
               >
                 Passer commande →
               </Link>
-              <Link to="/studio" className="text-center text-xs text-slate-500 hover:text-slate-300 transition-colors">
+              <Link to="/studio" className="py-2 text-center text-sm sm:text-xs text-slate-400 hover:text-slate-300 transition-colors">
                 ← Continuer mes achats
               </Link>
             </div>

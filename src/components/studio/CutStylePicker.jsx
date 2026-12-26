@@ -44,7 +44,7 @@ function Param({ param, value, onChange }) {
             <button
               key={v}
               onClick={() => onChange(v)}
-              className={`w-7 h-6 rounded text-xs font-mono ${value === v ? 'bg-amber-400 text-black' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
+              className={`w-10 h-10 lg:w-7 lg:h-6 rounded text-xs font-mono ${value === v ? 'bg-amber-400 text-black' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
             >
               {label}
             </button>
@@ -84,22 +84,22 @@ export default function CutStylePicker() {
   const values = styleParams(active.id, cutStyleParams?.[active.id])
 
   return (
-    <div className="flex flex-col gap-2.5 bg-slate-900/60 rounded-lg p-3 border border-slate-700">
-      <div className="text-xs font-semibold text-slate-300">Style de découpe</div>
+    <div className="flex flex-col gap-2.5 lg:bg-slate-900/60 lg:rounded-lg lg:p-3 lg:border border-slate-700">
+      <div className="hidden lg:block text-xs font-semibold text-slate-300">Style de découpe</div>
       <div className="grid grid-cols-5 gap-1">
         {CUT_STYLES.map(s => (
           <button
             key={s.id}
             title={s.hint}
             onClick={() => { if (s.id !== cutStyle) { pushEditHistory(); setCutStyle(s.id) } }}
-            className={`flex flex-col items-center gap-0.5 rounded-md py-1.5 transition-colors ${s.id === active.id ? 'bg-amber-400/15 text-amber-300 ring-1 ring-amber-400/50' : 'text-slate-400 hover:bg-slate-700/60 hover:text-slate-200'}`}
+            className={`flex flex-col items-center gap-0.5 rounded-md py-2.5 lg:py-1.5 transition-colors ${s.id === active.id ? 'bg-amber-400/15 text-amber-300 ring-1 ring-amber-400/50' : 'text-slate-400 hover:bg-slate-700/60 hover:text-slate-200'}`}
           >
             <StyleIcon id={s.id} />
-            <span className="text-[9px] leading-tight text-center">{s.label}</span>
+            <span className="text-xs lg:text-[9px] leading-tight text-center">{s.label}</span>
           </button>
         ))}
       </div>
-      <p className="text-[11px] text-slate-400 leading-relaxed">{active.hint}</p>
+      <p className="text-sm lg:text-[11px] text-slate-400 leading-relaxed">{active.hint}</p>
       {params.map(p => (
         <Param key={p.key} param={p} value={values[p.key]} onChange={v => setCutStyleParam(p.key, v)} />
       ))}

@@ -67,8 +67,9 @@ export default function StoryScene({ chapter, reduced = false }) {
   const humanW = (48 * 100 / ROOM_HEIGHT_CM) * STAGE_RATIO
   const humanH = 170 * 100 / ROOM_HEIGHT_CM
 
+  // Téléphone : largeur limitée par la hauteur disponible, pour que la scène ne déborde pas sur un petit écran
   return (
-    <div className="relative w-full max-w-[920px] aspect-[16/11] rounded-[28px] overflow-hidden ring-1 ring-white/10 shadow-2xl shadow-black/60">
+    <div className="relative w-full max-w-[920px] max-lg:max-w-[calc(min(44svh,max(9rem,calc(100svh-29rem)))*16/11)] aspect-[16/11] rounded-[28px] overflow-hidden ring-1 ring-white/10 shadow-2xl shadow-black/60">
       {/* Mur : nuit, puis jour en fondu */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,#1b2133_0%,#0b0e17_55%,#05060a_100%)]" />
       <motion.div

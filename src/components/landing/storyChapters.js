@@ -49,10 +49,12 @@ const STYLES = [
   ['dots', 'Points'],
 ]
 
+// phone : chapitre gardé sur téléphone, où le récit est plus court (le reste se découvre dans le studio)
 // facts : chiffres réels calculés au chargement (nombre de motifs, prix Hue, date de livraison)
 export const STORY_CHAPTERS = [
   {
     id: 'intro',
+    phone: true,
     eyebrow: 'Découpe laser · Rétroéclairage LED',
     title: 'Votre motif, en lumière.',
     text: () => 'Choisissez un dessin, une taille, une matière et une lumière. Votre panneau est découpé au laser et éclairé par l’arrière.',
@@ -61,6 +63,7 @@ export const STORY_CHAPTERS = [
   },
   {
     id: 'motif',
+    phone: true,
     anchor: 'comment',
     eyebrow: '01 · Le motif',
     title: 'Un dessin qui vous ressemble.',
@@ -76,6 +79,7 @@ export const STORY_CHAPTERS = [
   },
   {
     id: 'format',
+    phone: true,
     eyebrow: '03 · Le format',
     title: 'À la taille de votre mur.',
     text: () => `Du S (40 × 20 cm, ${formatEuros(SIZE_BASE.S)}) au XL (120 × 60 cm, ${formatEuros(SIZE_BASE.XL)}), ou sur mesure jusqu’à 150 × 80 cm. Ici à côté d’une silhouette de 1,70 m.`,
@@ -98,6 +102,7 @@ export const STORY_CHAPTERS = [
   },
   {
     id: 'lumiere',
+    phone: true,
     eyebrow: '05 · La lumière',
     title: 'Blanc doux ou toutes les couleurs.',
     text: f => `Ruban LED blanc inclus : chaud, neutre ou froid. Ou un ruban Philips Hue${f.hueFrom ? `, dès +${f.hueFrom}` : ''} : couleurs et dégradés se règlent depuis votre téléphone, en Bluetooth. Le ruban est livré avec : il se colle au dos, dans le creux du panneau.`,
@@ -129,6 +134,7 @@ export const STORY_CHAPTERS = [
   },
   {
     id: 'fabrique',
+    phone: true,
     eyebrow: '08 · Fabriqué pour vous',
     title: 'Vous composez. Il est fabriqué pour vous.',
     text: f => `Vous voyez votre panneau en 2D et en 3D, dans la pièce de votre choix, avant de commander. Il est ensuite découpé sur mesure et livré chez vous avec son ruban, prêt à coller${f.delivery ? ` : commandé aujourd’hui, livraison estimée le ${f.delivery}` : ''}.`,

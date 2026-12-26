@@ -1,5 +1,4 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   motion, AnimatePresence, animate, useMotionValue, useTransform, useReducedMotion, useInView,
 } from 'framer-motion'
@@ -17,9 +16,6 @@ import { useMediaQuery } from '../../lib/useMediaQuery'
 // guide de pose), le ruban choisi qui se colle depuis l'encoche, se coupe, se branche et s'allume.
 // Tout vient du calcul réel (lightingFor) : longueur gardée, reste à l'encoche, section du ruban.
 // Un changement de ruban ou de couleur s'anime : largeur, longueur, couleurs, balayage de lumière.
-
-// Emplacement fourni par le studio sur téléphone (aperçu en haut de l'écran) : le dessin s'y affiche
-export const PoseStageSlot = createContext(null)
 
 // Repère du dessin (unités SVG, environ des pixels à la largeur du panneau d'étape)
 const VW = 360
@@ -228,9 +224,6 @@ export default function StripInstallPreview({ state, lighting, pinned = true, gu
   const sentinelRef = useRef(null)
   const inView = useInView(stageRef, { once: true, amount: 0.45 })
   const stuck = !useInView(sentinelRef)
-  const slot = useContext(PoseStageSlot)
-  const desktop = useMediaQuery('(min-width: 1024px)')
-  const inSlot = Boolean(slot) && !desktop
   const [phase, setPhase] = useState(reduced ? 'done' : 'idle')
   const [playId, setPlayId] = useState(0)
   const maskUrl = useMotifMask(state)
@@ -479,7 +472,7 @@ export default function StripInstallPreview({ state, lighting, pinned = true, gu
   const svg = (
           <motion.svg
             viewBox={`0 0 ${VW} ${VH}`}
-            className={inSlot ? 'block w-full h-full' : 'block w-full h-auto'}
+            className="block w-full h-auto"
             role="img"
             aria-label={`Votre panneau vu de dos : le ruban part de l’encoche du câble, fait le tour du creux contre le bord et s’arrête à ${num(lighting.cutCm)} cm${gapCm >= 0.5 ? `, avec ${num(gapCm)} cm de reste à l’encoche` : ''}.`}
             style={{ opacity: appear }}
@@ -619,17 +612,8 @@ export default function StripInstallPreview({ state, lighting, pinned = true, gu
   )
 
   const stageBg = 'bg-[radial-gradient(ellipse_at_50%_40%,#1e293b_0%,#0f172a_55%,#020617_100%)]'
-  // Sur téléphone (étape Éclairage du studio) : le dessin prend la place de l'aperçu, en haut de l'écran,
-  // et reste visible pendant les choix. Sur ordinateur : il reste épinglé en haut du panneau d'étape.
-  const top = inSlot
-    ? createPortal(
-      <div className={`absolute inset-0 flex flex-col ${stageBg}`}>
-        {header}
-        <div ref={stageRef} className="flex-1 min-h-0 px-2 pb-6">{svg}</div>
-      </div>,
-      slot
-    )
-    : (
+  // Sur ordinateur, le dessin reste épinglé en haut du panneau d'étape
+  const top = (
       <>
         <div ref={sentinelRef} aria-hidden="true" className="h-px -mb-px" />
         <div className={pinned ? 'lg:sticky lg:top-0 z-10 bg-slate-900 lg:-mx-7 lg:px-7 lg:pt-3 lg:-mt-3' : ''}>
@@ -644,7 +628,7 @@ export default function StripInstallPreview({ state, lighting, pinned = true, gu
   return (
     <>
       {top}
-      <div className={`border border-slate-800 bg-slate-950 ${inSlot ? 'rounded-3xl' : 'rounded-b-3xl border-t-0'}`}>
+      <div className="border border-slate-800 bg-slate-950 rounded-b-3xl border-t-0">
         {/* Étapes de la pose */}
         <div className="px-4 pt-3">
           <ol className="grid grid-cols-4 gap-1.5">

@@ -8,7 +8,7 @@ import { OptionCard } from './StepUI'
 import SizeComparator from './SizeComparator'
 
 // Rectangle à l'échelle du format (le plus grand sur-mesure remplit la case) : on compare les tailles d'un coup d'œil
-function SizeIcon({ width, height, active }) {
+export function SizeIcon({ width, height, active }) {
   const scale = 52 / CUSTOM_LIMITS.width[1]
   return (
     <span className="w-14 h-8 flex-shrink-0 grid place-items-center">
@@ -21,7 +21,7 @@ function SizeIcon({ width, height, active }) {
 }
 
 // Champ de dimension : saisie libre, puis ramenée dans les limites en quittant le champ (ou Entrée)
-function NumberField({ label, value, min, max, onCommit }) {
+export function NumberField({ label, value, min, max, onCommit }) {
   const [draft, setDraft] = useState(String(value))
   // Valeur changée ailleurs (format choisi, lien partagé) : le champ suit
   useEffect(() => { setDraft(String(value)) }, [value])

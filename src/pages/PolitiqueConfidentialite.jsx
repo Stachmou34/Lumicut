@@ -84,7 +84,7 @@ export default function PolitiqueConfidentialite() {
         <List>
           <li>
             <Strong>Mémoire de votre navigateur</Strong> : panier, design en cours, motifs favoris et designs sauvegardés, motifs en ligne
-            déjà vus, commande en cours. Ces données restent sur votre appareil ; vous pouvez les effacer dans les réglages
+            déjà vus, commande en cours et coordonnées saisies (jusqu’au paiement ou à la fermeture de l’onglet). Ces données restent sur votre appareil ; vous pouvez les effacer dans les réglages
             du navigateur.
           </li>
           <li>
