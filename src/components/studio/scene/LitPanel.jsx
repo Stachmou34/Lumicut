@@ -18,6 +18,12 @@ export const STANDOFF_GAP = 0.03
 const LAYERS = 7
 // Couleurs suivies le long du ruban : un dégradé Philips Hue se déroule du départ à la fin du ruban
 const SAMPLES = GLOW_COLORS
+// Découpes : chaque pixel de la vue laisse passer la lumière selon la part de découpe qu'il contient (alphaToCoverage,
+// avec l'anticrénelage de la chaîne d'effets). Un seuil « tout ou rien » effaçait les fentes de 1,6 mm dès qu'elles
+// faisaient moins d'un pixel : motif en pointillés de face, invisible depuis la pièce. Le rendu physique et les ombres
+// lisent le masque de près : ils gardent le seuil (userData.ptAlphaTest, matière d'ombre).
+const CUT_THRESHOLD = 0.5
+const CUT_USER_DATA = { ptAlphaTest: CUT_THRESHOLD }
 // Marge autour du panneau couverte par la lumière calculée sur le support (m) ; le shader l'éteint en douceur vers le bord
 const GLOW_MARGIN = 0.35
 // Revêtement du dos blanc : légèrement décollé des surfaces qu'il couvre (m), sans scintiller avec elles
@@ -366,7 +372,7 @@ export default function LitPanel({
         support
       )}
 
-      {/* Panneau découpé : tranches empilées partageant le même masque (alphaTest = découpe nette) */}
+      {/* Panneau découpé : tranches empilées partageant le même masque (voir CUT_THRESHOLD) */}
       {mask && layers.map((z, i) => {
         const isFront = i === layers.length - 1
         return (
@@ -379,9 +385,13 @@ export default function LitPanel({
               roughness={mat.roughness}
               metalness={mat.metalness}
               alphaMap={mask}
-              alphaTest={0.5}
+              alphaToCoverage
+              userData={CUT_USER_DATA}
               side={THREE.DoubleSide}
             />
+            {isFront && (
+              <meshDepthMaterial attach="customDepthMaterial" depthPacking={THREE.RGBADepthPacking} alphaMap={mask} alphaTest={CUT_THRESHOLD} />
+            )}
           </mesh>
         )
       })}
@@ -409,7 +419,7 @@ export default function LitPanel({
       {whiteBack && mask && (
         <mesh position={[0, 0, faceBack - LINING_OFFSET]}>
           <planeGeometry args={[W, H]} />
-          <meshStandardMaterial color={WHITE_BACK.color} roughness={0.9} alphaMap={mask} alphaTest={0.5} side={THREE.BackSide} />
+          <meshStandardMaterial color={WHITE_BACK.color} roughness={0.9} alphaMap={mask} alphaToCoverage userData={CUT_USER_DATA} side={THREE.BackSide} />
         </mesh>
       )}
       {whiteBack && (

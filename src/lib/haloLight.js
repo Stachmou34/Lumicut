@@ -141,3 +141,13 @@ export function nightAdaptation(ratio) {
   if (!(ratio > 0)) return 1
   return Math.min(MAX_ADAPTATION, Math.max(1, (REFERENCE_RATIO / ratio) ** 0.6))
 }
+
+// Même adaptation devant un support sombre : un mur foncé renvoie bien moins la lumière du ruban qu'un mur clair,
+// et l'œil s'habitue à une pièce plus sombre. Partielle (racine carrée du rapport) et bornée : le panneau reste
+// moins lumineux que sur un mur clair, comme en vrai. albedo : part de lumière renvoyée par le support (0 → 1).
+const LIGHT_WALL_ALBEDO = 0.6
+export const MAX_WALL_ADAPTATION = 1.9
+export function wallAdaptation(albedo) {
+  if (!(albedo > 0)) return MAX_WALL_ADAPTATION
+  return Math.min(MAX_WALL_ADAPTATION, Math.max(1, Math.sqrt(LIGHT_WALL_ALBEDO / albedo)))
+}

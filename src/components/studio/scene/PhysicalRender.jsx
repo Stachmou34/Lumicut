@@ -46,6 +46,7 @@ function clampSamples(material) {
 
 // Lecture de la scène par le traceur : les éléments du rendu temps réel seulement sont masqués, les sources
 // du rendu physique seulement sont montrées et prennent leur taille et leur luminance réelles (userData.pt),
+// les découpes du panneau sont lues avec un seuil net (userData.ptAlphaTest),
 // le temps de la lire
 function withPhysicalScene(scene, fn) {
   const restore = []
@@ -57,6 +58,13 @@ function withPhysicalScene(scene, fn) {
     if (o.userData.ptOnly && !o.visible) {
       o.visible = true
       restore.push(() => { o.visible = false })
+    }
+    const m = o.material
+    if (m?.userData?.ptAlphaTest && !(m.alphaTest > 0)) {
+      // version rétablie : la matière du rendu temps réel n'est pas recompilée
+      const { version } = m
+      m.alphaTest = m.userData.ptAlphaTest
+      restore.push(() => { m.alphaTest = 0; m.version = version })
     }
     if (o.isRectAreaLight && o.userData.pt) {
       const before = { width: o.width, height: o.height, intensity: o.intensity }

@@ -4,7 +4,7 @@
 // back : 'white' quand le dos du panneau est blanc de série (voir WHITE_BACK)
 
 export const PANEL_MATERIALS = {
-  'acrylic-black':  { color: '#0c0c0e', edge: '#1d1d22', roughness: 0.18, metalness: 0, thickness: 0.004, minBridgeMm: 2.5, back: 'white' },
+  'acrylic-black':  { color: '#0c0c0e', edge: '#1d1d22', roughness: 0.55, metalness: 0, thickness: 0.004, minBridgeMm: 2.5, back: 'white' },
   'acrylic-white':  { color: '#f1f1ee', edge: '#e0e0da', roughness: 0.3,  metalness: 0, thickness: 0.004, minBridgeMm: 2.5 },
   'acrylic-smoked': { color: '#1c1c2b', edge: '#2c2c40', roughness: 0.15, metalness: 0, thickness: 0.004, minBridgeMm: 2.5, back: 'white' },
   'birch-plywood':  { color: '#d6b68b', edge: '#ead4ad', roughness: 0.78, metalness: 0, thickness: 0.006, minBridgeMm: 3, grain: true },

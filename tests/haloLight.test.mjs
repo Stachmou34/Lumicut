@@ -169,3 +169,10 @@ test('adaptation de l’œil le soir : rien jusqu’au format M, puis une exposi
   assert.equal(lib.motifLightRatio(geo, { center: 0, under: 0 }), direct)
   assert.ok(lib.motifLightRatio(geo, { center: 0.05, under: 0.1 }) > 5 * direct)
 })
+
+test('support sombre : exposition allongée, bornée, inchangée sur un mur clair', () => {
+  assert.equal(lib.wallAdaptation(0.75), 1)
+  assert.ok(lib.wallAdaptation(0.3) > 1.3 && lib.wallAdaptation(0.3) < 1.5)
+  assert.equal(lib.wallAdaptation(0.05), lib.MAX_WALL_ADAPTATION)
+  assert.equal(lib.wallAdaptation(0), lib.MAX_WALL_ADAPTATION)
+})

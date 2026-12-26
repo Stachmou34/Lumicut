@@ -13,7 +13,7 @@ import { useDamped } from '../../../lib/useDamped'
 import LitPanel from './LitPanel'
 import { lightingFor, stripSection } from '../../../lib/lighting/lightingCatalog'
 import { lumensPerMeter, EMITTING_SHARE } from '../../../lib/lightPhysics'
-import { motifLightRatio, nightAdaptation } from '../../../lib/haloLight'
+import { albedoOf, motifLightRatio, nightAdaptation, wallAdaptation } from '../../../lib/haloLight'
 import { hasWhiteBack } from '../../../lib/panelMaterials'
 import PhysicalRender from './PhysicalRender'
 import StudioEffects from './StudioEffects'
@@ -55,6 +55,11 @@ function computeMount(room, placement, gap) {
   const [x, z] = room.ceilingAnchor
   const y = room.ceiling - drop
   return { position: [x, y, z], rotation: [Math.PI / 2, 0, 0], center: [x, y - gap, z] }
+}
+
+// Couleur du support éclairé par le ruban : le mur, ou le plafond (panneau au plafond ou suspendu)
+function supportColorOf(room, placement) {
+  return placement === 'wall' ? room.wall : room.ceilingColor ?? '#f4f2ee'
 }
 
 // Passe un point du repère du panneau au repère de la pièce
@@ -190,7 +195,8 @@ function CameraRig({ request, compact, placement, mount, room, panelW, panelH, g
       if (id === 'detail') c.setLookAt(panelW * 0.15 + 0.1, cy + panelH * 0.12, 0.45, panelW * 0.12, cy + panelH * 0.05, cz, true)
       // Téléphone : plus près, sinon le panneau n'est qu'un timbre dans la pièce
       if (id === 'room' && compact) c.setLookAt(0.8, 1.55, Math.min(maxZ, Math.max(2.6, d * 1.9)), 0, cy - 0.2, 0.2, true)
-      else if (id === 'room') c.setLookAt(1.3, 1.6, Math.min(maxZ, Math.max(5, d * 2.2)), 0, cy - 0.45, 0.4, true)
+      // Ordinateur : même recul pour tous les formats, pour comparer leur taille dans la pièce
+      else if (id === 'room') c.setLookAt(1, 1.6, 3.9, 0, cy - 0.3, 0.2, true)
       return
     }
     // Plafond / suspendu : on regarde vers le haut, sans descendre sous 0,4 m.
@@ -200,7 +206,7 @@ function CameraRig({ request, compact, placement, mount, room, panelW, panelH, g
     if (id === 'face') c.setLookAt(cx, cy - dy, Math.min(cz + dz, maxZ), cx, cy, cz, true)
     if (id === 'angle') c.setLookAt(cx + 0.9, 1.2, Math.min(cz + 1.6, maxZ), cx, cy, cz, true)
     if (id === 'detail') c.setLookAt(cx + 0.25 + panelW * 0.1, cy - 0.55, cz + 0.35, cx + panelW * 0.12, cy, cz, true)
-    if (id === 'room') c.setLookAt(1.4, 1.25, Math.min(maxZ, cz + 3.0), cx * 0.8, Math.max(1.65, cy - 0.85), cz * 0.9, true)
+    if (id === 'room') c.setLookAt(1.4, 1.25, Math.min(maxZ, cz + 3.0), cx * 0.8, Math.max(1.65, cy - 0.6), cz * 0.9, true)
   }, [request, placement, cx, cy, cz, panelW, panelH, gap, thickness, exploded, mountingId,
     design.showText, design.textContent, design.textPosition, design.textAlign, design.width, design.height,
     room.ceiling, size.width, size.height, camera]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -228,7 +234,7 @@ function CameraRig({ request, compact, placement, mount, room, panelW, panelH, g
 // L'ombre portée du soleil n'est recalculée que lorsqu'il éclaire.
 // NIGHT_LIGHTS, DAY_LIGHTS : intensité pleine de chaque lampe, dans l'ordre où elles sont posées ci-dessous.
 const ENVIRONMENT_INTENSITY = { night: 0.04, day: 0.6 }
-const NIGHT_LIGHTS = [0.05, 0.075, 0.15, 2.5]
+const NIGHT_LIGHTS = [0.05, 0.2, 0.2, 1.5]
 const DAY_LIGHTS = [0.35, 0.6, 0.9, 2.4]
 
 function Lighting({ isNight }) {
@@ -253,7 +259,8 @@ function Lighting({ isNight }) {
           le rendu temps réel l'ajoute ici (même niveau mesuré sur le mur du fond) */}
       <ambientLight ref={nightRef(1)} color="#ffcf9e" />
       <hemisphereLight ref={nightRef(2)} args={['#4a5a80', '#1a140e']} />
-      <pointLight ref={nightRef(3)} position={[1.8, 2.0, 3.6]} distance={9} decay={2} color="#ffd9a8" />
+      {/* Lampe de la pièce, hors champ : placée pour que son reflet ne tombe pas sur le panneau vu de face */}
+      <pointLight ref={nightRef(3)} position={[1.9, 2.15, 2.6]} distance={9} decay={2} color="#ffd9a8" />
 
       {/* Jour */}
       <ambientLight ref={dayRef(0)} />
@@ -320,7 +327,7 @@ function PanelAssembly({ s, design, mount, room, placement, gap, thickness, holl
   // Support éclairé par le ruban : le mur, ou le plafond (panneau suspendu : plus haut, de la hauteur de suspension)
   const [support, setSupport] = useState(null)
   const supportOffset = placement === 'pendant' ? room.pendantDrop ?? 0.45 : 0
-  const supportColor = placement === 'wall' ? room.wall : room.ceilingColor ?? '#f4f2ee'
+  const supportColor = supportColorOf(room, placement)
   return (
     <>
       <group ref={setSupport} position={mount.position} rotation={mount.rotation}>
@@ -580,7 +587,7 @@ export default function Studio3D({ focus, focusTick = 0, compact = false, shot =
               onProgress={setPtProgress}
             />
           )}
-          <StudioEffects ref={composerRef} night={nightLook} adaptation={adaptation} />
+          <StudioEffects ref={composerRef} night={nightLook} adaptation={adaptation * wallAdaptation(albedoOf(supportColorOf(room, placement)))} />
         </Suspense>
       </Canvas>
 

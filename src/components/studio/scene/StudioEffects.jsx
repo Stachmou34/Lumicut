@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useMemo } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { EffectComposer } from '@react-three/postprocessing'
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from 'postprocessing'
@@ -11,13 +11,14 @@ import { useDamped } from '../../../lib/useDamped'
 // 2. compression des hautes lumières (Khronos PBR Neutral, conçue pour les visuels de produits) : couleurs
 //    fidèles jusqu'aux tons moyens, hautes lumières qui tendent vers le blanc au lieu d'être écrêtées en
 //    aplats de couleur.
+// 3. léger tramage (moins d'un niveau de l'écran) : les dégradés sombres du soir ne se cassent plus en paliers.
 // Le rendu physique (PhysicalRender) pose son image juste avant ces effets : même traitement.
 // Les effets sont créés une fois et réglés ensuite : leur ordre dans la chaîne ne change jamais.
 
 // Exposition, comme un appareil photo en réglage automatique : plus longue le soir, dans la pièce sombre.
 // adaptation (≥ 1) : l'œil qui s'habitue à la lumière du motif d'un grand panneau (nightAdaptation),
 // appliquée le soir et en fondu quand le format change
-const EXPOSURE = { night: 1.3, day: 1 }
+const EXPOSURE = { night: 1.8, day: 1 }
 
 // Bloom : seuil en luminance linéaire (1 = blanc de l'écran)
 const BLOOM = {
@@ -26,6 +27,8 @@ const BLOOM = {
 }
 
 const StudioEffects = forwardRef(function StudioEffects({ night, adaptation = 1 }, ref) {
+  const composer = useRef(null)
+  useImperativeHandle(ref, () => composer.current)
   const invalidate = useThree(s => s.invalidate)
   const gl = useThree(s => s.gl)
   const bloom = useMemo(() => new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true }), [])
@@ -44,6 +47,8 @@ const StudioEffects = forwardRef(function StudioEffects({ night, adaptation = 1 
   const exposure = useDamped(night ? EXPOSURE.night * adaptation : EXPOSURE.day, 4)
   useFrame(() => {
     gl.toneMappingExposure = exposure.current
+    // Passe recréée par la bibliothèque quand la chaîne change : tramage remis au besoin
+    composer.current?.passes.forEach(p => { if (p.dithering === false) p.dithering = true })
   })
 
   useEffect(() => () => {
@@ -52,7 +57,7 @@ const StudioEffects = forwardRef(function StudioEffects({ night, adaptation = 1 
   }, [bloom, toneMapping])
 
   return (
-    <EffectComposer ref={ref} multisampling={4} enableNormalPass={false}>
+    <EffectComposer ref={composer} multisampling={4} enableNormalPass={false}>
       <primitive object={bloom} />
       <primitive object={toneMapping} />
     </EffectComposer>
