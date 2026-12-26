@@ -39,6 +39,17 @@ export default function StepFooter({ step, onStep }) {
         </div>
       </div>
 
+      {/* Raccourci : les réglages de départ conviennent déjà, inutile de passer par toutes les étapes */}
+      {next && next.id !== 'recap' && (
+        <button
+          type="button"
+          onClick={() => onStep('recap')}
+          className="h-11 flex-shrink-0 px-1 text-xs text-slate-300 underline underline-offset-4 hover:text-white transition-colors"
+        >
+          Résumé
+        </button>
+      )}
+
       {prev && (
         <button
           type="button"

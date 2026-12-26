@@ -171,7 +171,7 @@ function buildEmail(type: string, order: any, extraData: any): { subject: string
           <h3 style="font-size:14px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin:24px 0 12px;">Et maintenant ?</h3>
           ${timeline([
             ['🎨', 'Design en cours', 'Nous préparons votre fichier de découpe'],
-            ['⚡', 'Fabrication sous 24-48h', 'Découpe laser et assemblage du panneau'],
+            ['⚡', 'Fabrication : 3 à 5 jours', 'Découpe laser de votre panneau, sur mesure'],
             ['📦', 'Expédition', 'Vous recevrez un numéro de suivi'],
             ['🏠', 'Livraison estimée', deliveryDate],
           ])}
@@ -340,7 +340,7 @@ function layout(title: string, content: string): string {
     <!-- Header -->
     <div style="background:#020617;padding:28px 40px;text-align:center;">
       <p style="color:#fbbf24;font-size:24px;font-weight:900;letter-spacing:-.5px;margin:0;">LumiCut</p>
-      <p style="color:#64748b;font-size:12px;margin:4px 0 0;">Panneaux rétroéclairés fabriqués en France</p>
+      <p style="color:#64748b;font-size:12px;margin:4px 0 0;">Panneaux rétroéclairés découpés sur mesure</p>
     </div>
     <!-- Contenu -->
     <div style="padding:32px 40px;">
@@ -349,7 +349,7 @@ function layout(title: string, content: string): string {
     </div>
     <!-- Footer -->
     <div style="padding:20px 40px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;">
-      <p style="color:#94a3b8;font-size:12px;margin:0 0 6px;">LumiCut — Panneaux décoratifs fabriqués en France</p>
+      <p style="color:#94a3b8;font-size:12px;margin:0 0 6px;">LumiCut — Panneaux décoratifs découpés sur mesure</p>
       <p style="color:#cbd5e1;font-size:11px;margin:0;">Vous recevez cet email car vous avez passé commande sur lumicut.fr.</p>
     </div>
   </div>

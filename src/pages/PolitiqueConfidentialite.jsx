@@ -60,6 +60,7 @@ export default function PolitiqueConfidentialite() {
             <Strong>Iconify</Strong> : recherche de motifs « En ligne », si vous l’utilisez (reçoit les mots recherchés et
             votre adresse IP) ;
           </li>
+          <li><Strong>L’atelier de découpe</Strong> : le dessin de votre panneau, et vos nom et adresse s’il vous l’expédie directement ;</li>
           <li><Strong>Le transporteur</Strong> : nom, adresse, et coordonnées utiles à la livraison.</li>
         </List>
         <p>

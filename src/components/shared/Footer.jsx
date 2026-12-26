@@ -10,13 +10,8 @@ export default function Footer() {
           <div className="col-span-2 md:col-span-1">
             <div className="text-amber-400 font-black text-xl mb-3">LumiCut</div>
             <p className="text-slate-500 text-sm leading-relaxed">
-              Panneaux décoratifs rétroéclairés découpés au laser, fabriqués en France.
+              Panneaux décoratifs rétroéclairés découpés au laser, sur mesure.
             </p>
-            <div className="flex gap-3 mt-4">
-              <a href="#" className="text-slate-600 hover:text-slate-400 text-sm transition-colors">Instagram</a>
-              <span className="text-slate-700">·</span>
-              <a href="#" className="text-slate-600 hover:text-slate-400 text-sm transition-colors">Pinterest</a>
-            </div>
           </div>
 
           {/* Produit */}
@@ -66,7 +61,7 @@ export default function Footer() {
           <div>
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Garanties</div>
             <ul className="flex flex-col gap-2 text-sm text-slate-500">
-              <li>🇫🇷 Fabriqué en France</li>
+              <li>✨ Fabriqué à la commande</li>
               <li>🚚 Livraison offerte en France dès {FREE_SHIPPING_FR} €</li>
               <li>🔒 Paiement sécurisé par Stripe</li>
               <li>✓ Découpe contrôlée avant fabrication</li>

@@ -503,7 +503,7 @@ export default function Studio3D({ focus, focusTick = 0 }) {
     a.click()
   }
 
-  const pill = active => `px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${active ? 'bg-amber-400 text-black' : 'text-slate-300 hover:text-white'}`
+  const pill = active => `px-2.5 sm:px-3 py-2.5 sm:py-1.5 rounded-full text-xs font-medium transition-colors ${active ? 'bg-amber-400 text-black' : 'text-slate-300 hover:text-white'}`
 
   return (
     <div className="relative w-full h-full bg-slate-950">

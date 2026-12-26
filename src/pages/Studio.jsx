@@ -32,7 +32,7 @@ function PreviewModeToggle({ mode, onChange }) {
           type="button"
           onClick={() => onChange(id)}
           aria-pressed={mode === id}
-          className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${mode === id ? 'bg-amber-400 text-black shadow' : 'text-slate-500 hover:text-slate-300'}`}
+          className={`px-3 py-2.5 sm:py-1.5 rounded-full text-xs font-medium transition-all ${mode === id ? 'bg-amber-400 text-black shadow' : 'text-slate-500 hover:text-slate-300'}`}
         >
           {label}
         </button>
@@ -59,7 +59,7 @@ function RoomSelect({ value, onChange }) {
         value={value}
         onChange={e => onChange(e.target.value)}
         aria-label="Pièce de mise en situation"
-        className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-full px-3 py-1.5 focus:outline-none focus:border-amber-400"
+        className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-full px-3 py-2.5 sm:py-1.5 focus:outline-none focus:border-amber-400"
       >
         {ROOMS.map(r => (
           <option key={r.id} value={r.id}>{r.emoji} {r.label}</option>
@@ -73,14 +73,14 @@ function RoomSelect({ value, onChange }) {
 function CartLink() {
   const count = useCartStore(s => s.items.reduce((n, i) => n + i.quantity, 0))
   return (
-    <Link to="/cart" className="relative flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors" aria-label={`Panier (${count} article${count > 1 ? 's' : ''})`}>
+    <Link to="/cart" className="relative flex items-center gap-1.5 h-10 min-w-10 justify-center text-slate-300 hover:text-white transition-colors" aria-label={`Panier (${count} article${count > 1 ? 's' : ''})`}>
       <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <path d="M6 7h12l-1 13H7L6 7Z" strokeLinejoin="round" />
         <path d="M9 7a3 3 0 0 1 6 0" />
       </svg>
       <span className="hidden sm:inline text-sm">Panier</span>
       {count > 0 && (
-        <span className="absolute -top-1.5 left-3 min-w-4 h-4 px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold grid place-items-center">
+        <span className="absolute top-0.5 left-5 sm:left-3 min-w-4 h-4 px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold grid place-items-center">
           {count}
         </span>
       )}
