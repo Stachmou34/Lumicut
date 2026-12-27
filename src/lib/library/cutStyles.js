@@ -7,7 +7,8 @@
 //  - dots    : des perçages, plus gros au cœur de la forme qu'au bord.
 //
 // Tout est calculé à la taille réelle du motif (mm) : traits, espacements et ponts gardent la même finesse
-// quel que soit le format. Calcul au pixel (≈ 0,35 mm), tracé final en vectoriel (courbes de niveau).
+// quel que soit le format ; seul le trait du style Contour s'épaissit d'office sur les grands panneaux
+// (contourWidth). Calcul au pixel (≈ 0,35 mm), tracé final en vectoriel (courbes de niveau).
 
 import { contours } from 'd3-contour'
 import { distanceTransform, floodFill } from '../cutAnalysis'
@@ -44,9 +45,22 @@ export const STYLE_PARAMS = {
   ],
 }
 
-export function styleParams(style, params = {}) {
+// Épaisseur du trait proposée en style Contour (mm) selon le petit côté du panneau (cm) : 1,6 mm jusqu'au
+// format M, puis en proportion (2,1 en L, 3,2 en XL). Un grand panneau se regarde de plus loin et son centre
+// reçoit moins de lumière : à 1,6 mm, le motif d'un XL paraissait deux fois plus fin que celui d'un M.
+const [CONTOUR_WIDTH] = STYLE_PARAMS.contour
+const REFERENCE_SIDE_CM = 30
+export function contourWidth(sideCm) {
+  const width = Math.round((CONTOUR_WIDTH.default * sideCm) / REFERENCE_SIDE_CM * 10) / 10
+  return Math.min(CONTOUR_WIDTH.max, Math.max(CONTOUR_WIDTH.default, width || 0))
+}
+
+// Réglages d'un style : ceux du client, sinon les valeurs proposées. sideCm : petit côté du panneau (cm)
+export function styleParams(style, params = {}, sideCm = REFERENCE_SIDE_CM) {
   const out = {}
-  for (const p of STYLE_PARAMS[style] ?? []) out[p.key] = params[p.key] ?? p.default
+  for (const p of STYLE_PARAMS[style] ?? []) {
+    out[p.key] = params[p.key] ?? (p === CONTOUR_WIDTH ? contourWidth(sideCm) : p.default)
+  }
   return out
 }
 

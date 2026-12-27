@@ -74,6 +74,7 @@ export default function CutStylePicker() {
   const libraryStyles = useConfiguratorStore(s => s.libraryStyles)
   const cutStyle = useConfiguratorStore(s => s.cutStyle)
   const cutStyleParams = useConfiguratorStore(s => s.cutStyleParams)
+  const sideCm = useConfiguratorStore(s => Math.min(s.width || 60, s.height || 30))
   const setCutStyle = useConfiguratorStore(s => s.setCutStyle)
   const setCutStyleParam = useConfiguratorStore(s => s.setCutStyleParam)
   const pushEditHistory = useConfiguratorStore(s => s.pushEditHistory)
@@ -81,7 +82,7 @@ export default function CutStylePicker() {
   if (!isLibraryMotif(motifId) || libraryStyles === false) return null
   const active = CUT_STYLES.find(s => s.id === cutStyle) ?? CUT_STYLES[1]
   const params = STYLE_PARAMS[active.id] ?? []
-  const values = styleParams(active.id, cutStyleParams?.[active.id])
+  const values = styleParams(active.id, cutStyleParams?.[active.id], sideCm)
 
   return (
     <div className="flex flex-col gap-2.5 lg:bg-slate-900/60 lg:rounded-lg lg:p-3 lg:border border-slate-700">

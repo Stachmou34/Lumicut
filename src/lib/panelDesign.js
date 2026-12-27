@@ -4,7 +4,7 @@ import { computeFixingHoles, clearanceRadiusCm } from './fixings'
 import { getPanelMaterial } from './panelMaterials'
 import { generateMotif, getGenerator } from './generators'
 import { isLibraryMotif, libraryIdOf, libraryIndex, EMPTY_SVG } from './library/libraryClient'
-import { applyCutStyle } from './library/cutStyles'
+import { applyCutStyle, styleParams } from './library/cutStyles'
 
 // Zones à garder pleines autour des fixations, en cm depuis le coin haut gauche (y vers le bas)
 export function keepOutZones(widthCm, heightCm, mountingId) {
@@ -37,7 +37,7 @@ export function resolveMotifSvg(s, width, height) {
     if (s.libraryStyles !== false && style !== 'silhouette') {
       if (!s.libraryForme || s.libraryFormeId !== id) return { svg: EMPTY_SVG, fullPanel: false }
       try {
-        const svg = applyCutStyle(s.libraryForme, style, s.cutStyleParams?.[style], {
+        const svg = applyCutStyle(s.libraryForme, style, styleParams(style, s.cutStyleParams?.[style], Math.min(width, height)), {
           unitMm: (Math.min(width, height) * 10 * (s.motifScale / 100)) / 200,
           bridgeMm: getPanelMaterial(s.material).minBridgeMm,
           key: id,
